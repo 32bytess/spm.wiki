@@ -10,6 +10,8 @@ analysis). The CLI (`analyze`, `inject`, `run`, `isolate`, `validate`) is availa
 executable after `dart pub global activate spm`, or through `dart run spm:spm` from a project
 that depends on the package.
 
+Package page: [pub.dev/packages/spm](https://pub.dev/packages/spm)
+
 ---
 
 ## The pipeline

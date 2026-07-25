@@ -6,6 +6,8 @@
 
 ## Installation
 
+Package page: [pub.dev/packages/spm](https://pub.dev/packages/spm)
+
 Install the CLI globally from pub.dev:
 
 ```bash
