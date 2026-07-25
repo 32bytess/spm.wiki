@@ -3,7 +3,7 @@
 Every SPM command emits **JSON Lines (JSONL)**: one self-contained JSON object per line. This page
 documents the schemas produced by [analyze](Commands-analyze) (static) and the instrumented app
 under [run](Commands-run) (runtime). Field names and types here are taken directly from the
-`toJson` methods in `lib/features/*/data/models/`. For the meaning of each analysis metric, see
+`toJson` methods in `lib/src/features/*/data/models/`. For the meaning of each analysis metric, see
 **[Extracted Features](Extracted-Features)**.
 
 ---

@@ -42,12 +42,12 @@ Use a topic branch (not `master`) and keep the commit history readable.
 These are enforced by review, and most are called out in
 [Architecture](Architecture) / [Development](Development):
 
-- **Type aliases.** Use the aliases in `core/types.dart` (`Result<T>`, `AsyncResult<T>`,
+- **Type aliases.** Use the aliases in `src/core/types.dart` (`Result<T>`, `AsyncResult<T>`,
   `AsyncVoidResult`, `AsyncVoid`, `JsonRecord`, …); never spell the full types out inline.
 - **Error handling.** Return `Either<Failure, T>` (`Left` is the error case) throughout the data and
   domain layers. Only throw at the outermost CLI boundary. Data sources may throw; the repository
   layer maps those exceptions to a typed `Failure`.
-- **New error types** go in `core/errors/failures.dart` as a `Failure` subclass; aggregate several
+- **New error types** go in `src/core/errors/failures.dart` as a `Failure` subclass; aggregate several
   with `CompoundFailure`.
 - **Logging** goes through `SpmLogger`, never `print`.
 - **DI.** Each feature has a static service locator (`AnalysisDI`, `IsolationDI`, `InjectionDI`,

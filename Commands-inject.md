@@ -7,9 +7,9 @@ class to extend SPM's `SpmState` base class, and a `remove` mode reverts every c
 ## Usage
 
 ```bash
-dart run bin/spm.dart inject --jsonl results.jsonl /path/to/project              # inject (default)
-dart run bin/spm.dart inject -j results.jsonl -m inject /path/to/project
-dart run bin/spm.dart inject -j results.jsonl -m remove /path/to/project         # revert
+spm inject --jsonl results.jsonl /path/to/project              # inject (default)
+spm inject -j results.jsonl -m inject /path/to/project
+spm inject -j results.jsonl -m remove /path/to/project         # revert
 ```
 
 ### Options and flags
@@ -34,7 +34,7 @@ For each target `State` class listed in the manifest, `inject` mode:
    ```
 2. Replaces `extends State<T>` with `extends SpmState<T>` in the `extends` clause.
 3. Adds the `SpmState` import
-   (`package:spm/features/profiler/presentation/spm_state.dart`) to the file.
+   (`package:spm/spm.dart`) to the file. This is the only supported public import from SPM.
 
 `remove` mode reverts all three: it deletes the `instanceId` getter, changes `SpmState` back to
 `State`, and removes the import.

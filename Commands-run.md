@@ -7,21 +7,21 @@ mode. It connects to the Dart VM Service and saves profiler events to JSONL as t
 
 ```bash
 # Minimal: inject + flutter run --profile
-dart run bin/spm.dart run --jsonl results.jsonl
+spm run --jsonl results.jsonl
 
 # Specify repo root and output file
-dart run bin/spm.dart run -j results.jsonl -r ./my-app -o profiler.jsonl
+spm run -j results.jsonl -r ./my-app -o profiler.jsonl
 
 # Custom flutter subcommand (everything after --flutter is forwarded)
-dart run bin/spm.dart run -j results.jsonl --flutter drive \
+spm run -j results.jsonl --flutter drive \
          --driver=test_driver/integration_driver.dart \
          --target=integration_test/integration_test.dart
 
 # Run on a specific device
-dart run bin/spm.dart run -j results.jsonl -r ./my-app --flutter run -d <device-id>
+spm run -j results.jsonl -r ./my-app --flutter run -d <device-id>
 
 # Skip injection when the project is already instrumented
-dart run bin/spm.dart run --no-inject --flutter run
+spm run --no-inject --flutter run
 ```
 
 ### Options and flags

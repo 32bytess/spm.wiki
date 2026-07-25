@@ -26,7 +26,7 @@ For a code-level walkthrough of how each check inspects the AST, see
 ## Usage
 
 ```bash
-dart run bin/spm.dart validate --base base.dart --mutation mutation.dart
+spm validate --base base.dart --mutation mutation.dart
 ```
 
 Full surface:

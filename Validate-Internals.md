@@ -4,7 +4,7 @@ A code-level companion to [Commands: validate](Commands-validate). That page is 
 (surface, exit codes, JSON schema, workflow role). This one explains **how each check actually
 inspects the code**: which layer of the analyzer it reads, and where the comparison is structural
 vs. string-on-normalized-source. Everything here reflects the checks currently implemented in
-`lib/features/validation/`.
+`lib/src/features/validation/`.
 
 ## TL;DR
 
@@ -164,5 +164,5 @@ ValidateCommand.run()                       # presentation: args, exit code
 ## Pointers
 
 - Spec / surface / JSON schema / workflow role: [Commands: validate](Commands-validate)
-- Code root: `lib/features/validation/`
+- Code root: `lib/src/features/validation/`
 - Tests: `test/features/validation/` · fixtures: `test/fixtures/validation/`

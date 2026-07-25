@@ -11,9 +11,9 @@ manifest consumed by [inject](Commands-inject) and [run](Commands-run).
 ## Usage
 
 ```bash
-dart run bin/spm.dart analyze --output results.jsonl /path/to/flutter/project
-dart run bin/spm.dart analyze -o results.jsonl /path/to/project1 /path/to/project2
-dart run bin/spm.dart analyze -v -o results.jsonl /path/to/project   # verbose
+spm analyze --output results.jsonl /path/to/flutter/project
+spm analyze -o results.jsonl /path/to/project1 /path/to/project2
+spm analyze -v -o results.jsonl /path/to/project   # verbose
 ```
 
 ### Options and flags

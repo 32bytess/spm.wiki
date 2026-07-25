@@ -1,25 +1,29 @@
 # Architecture
 
-SPM follows **Clean Architecture** with independent feature modules under `lib/features/`. Each
-feature has the same internal layout: `data/` → `domain/` → `presentation/`.
+SPM exposes one public library, `package:spm/spm.dart`, for Flutter code that needs `SpmState`.
+The CLI implementation is internal under `lib/src/` and follows **Clean Architecture** with
+independent feature modules under `lib/src/features/`. Each feature has the same internal layout:
+`data/` → `domain/` → `presentation/`.
 
 ## Top-level layout
 
 ```
 lib/
-├── core/
-│   ├── constants/
-│   ├── errors/          # failures.dart: 20 typed Failure subclasses + CompoundFailure
-│   ├── injection/       # static service locators (AnalysisDI, IsolationDI, InjectionDI, ValidationDI…)
-│   ├── loggor/          # SpmLogger (use instead of print)
-│   └── types.dart       # shared type aliases (Result<T>, AsyncResult<T>, JsonRecord, …)
-│
-└── features/
-    ├── analysis/        # static AST analysis  → analyze
-    ├── injection/       # code transformation + app execution → inject / run
-    ├── isolation/       # rebuild-scope extraction → isolate
-    ├── profiler/        # runtime-side API imported by the instrumented app
-    └── validation/      # structural-mutation gate → validate
+├── spm.dart             # public Flutter integration API; exports SpmState
+└── src/
+    ├── core/
+    │   ├── constants/
+    │   ├── errors/      # failures.dart: 20 typed Failure subclasses + CompoundFailure
+    │   ├── injection/   # static service locators (AnalysisDI, IsolationDI, InjectionDI, ValidationDI…)
+    │   ├── loggor/      # SpmLogger (use instead of print)
+    │   └── types.dart   # shared type aliases (Result<T>, AsyncResult<T>, JsonRecord, …)
+    │
+    └── features/
+        ├── analysis/    # static AST analysis  → analyze
+        ├── injection/   # code transformation + app execution → inject / run
+        ├── isolation/   # rebuild-scope extraction → isolate
+        ├── profiler/    # runtime-side API imported by the instrumented app
+        └── validation/  # structural-mutation gate → validate
 ```
 
 Each feature follows the same three-layer layout:
@@ -47,7 +51,7 @@ Each feature follows the same three-layer layout:
 | **profiler** | (imported by the app) | Runtime-side API. `SpmState.setState` picks `SpmProfiler.monitor()` under `--profile` or `SpmProfiler.monitorDataFlow()` under `--debug`, measuring frame timings and rebuild counts and emitting events back to SPM over the VM Service. |
 | **validation** | [validate](Commands-validate) | Static gate deciding whether a mutation is a clean structural variant of a base file. DI class: `ValidationDI`. See [AST Internals](Validate-Internals). |
 
-## Core layer (`lib/core/`)
+## Core layer (`lib/src/core/`)
 
 - **`types.dart`** holds all shared type aliases. The key ones are `Result<T> = Either<Failure, T>`,
   `AsyncResult<T>`, `StreamResult<T>`, `AsyncVoidResult = AsyncResult<void>`,
@@ -62,7 +66,9 @@ Each feature follows the same three-layer layout:
 
 ## Entry points
 
-- `bin/spm.dart` → `lib/runner.dart` (`SpmRunner`, a `CommandRunner` with the feature `Command`
+- `lib/spm.dart` is the supported public import. It exports `SpmState`; all other implementation
+  libraries live under `lib/src/`.
+- `bin/spm.dart` → `lib/src/runner.dart` (`SpmRunner`, a `CommandRunner` with the feature `Command`
   subclasses registered).
 - Each feature's `presentation/` contains one `Command` subclass wiring CLI args to use cases via
   the feature's DI singleton.

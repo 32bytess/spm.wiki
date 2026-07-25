@@ -8,8 +8,8 @@ segments in isolation, removing the noise and overhead of the rest of the app.
 ## Usage
 
 ```bash
-dart run bin/spm.dart isolate --output-dir ./isolated_widgets /path/to/project
-dart run bin/spm.dart isolate -o ./isolation-output -j map.jsonl /path/to/project
+spm isolate --output-dir ./isolated_widgets /path/to/project
+spm isolate -o ./isolation-output -j map.jsonl /path/to/project
 ```
 
 ### Options and flags

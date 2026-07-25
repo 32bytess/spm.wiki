@@ -6,8 +6,9 @@ base class, and runs the app while collecting runtime data. Everything it produc
 ready for profiling or ML pipelines.
 
 The profiler side integrates directly with Flutter (frame timings, `BuildContext`, widget-tree
-analysis). The CLI (`analyze`, `inject`, `run`, `isolate`, `validate`) is a Dart tool you invoke
-with `dart run bin/spm.dart`.
+analysis). The CLI (`analyze`, `inject`, `run`, `isolate`, `validate`) is available as the `spm`
+executable after `dart pub global activate spm`, or through `dart run spm:spm` from a project
+that depends on the package.
 
 ---
 
@@ -65,4 +66,5 @@ between them.
 | **Architecture** | Clean Architecture, with `data/` → `domain/` → `presentation/` per feature |
 | **Error handling** | `Either<Failure, T>` (`dartz`) throughout the data and domain layers |
 | **Output** | JSON Lines (JSONL), one record per line |
-| **Entry point** | `bin/spm.dart` → `lib/runner.dart` (`SpmRunner`) |
+| **Public API** | `package:spm/spm.dart` exports `SpmState` for instrumented Flutter code |
+| **CLI entry point** | `bin/spm.dart` → `lib/src/runner.dart` (`SpmRunner`) |
