@@ -25,6 +25,11 @@ spm inject -j results.jsonl -m remove /path/to/project         # revert
 
 ## What it rewrites
 
+Only `State` subclasses can be given an `SpmState` base class, so `inject` reads the manifest and
+skips every row whose `scopeType` is not `State` (consumer widgets, builder callbacks). A
+full-scope `analyze` output can therefore be passed straight to `inject`; manifests produced before
+rebuild-scope support carry no `scopeType` and are treated as all-`State`.
+
 For each target `State` class listed in the manifest, `inject` mode:
 
 1. Inserts an `instanceId` getter right after the class's opening brace:

@@ -79,11 +79,19 @@ The essentials:
 4. Add a test under `test/features/analysis/`, preferring `getResultsForFixture(...)` from
    `test/features/analysis/utils/test_helper.dart` over re-wiring the pipeline.
 
-### A new isolation pattern
+### A new rebuild-scope pattern
 
-1. Add a realistic fixture under `test/fixtures/isolation/`.
-2. Teach the rebuild-scope visitor about the new builder/class pattern.
-3. Add a test under `test/features/isolation/`.
+Scope detection is shared: the kind lists live in `AppConstants` (`builderScopeWidgets`,
+`positionalBuilderScopeWidgets`, `rebuildScopeTypes`) and the predicates in
+`analysis/data/data_sources/extensions/state_class_detector.dart`. Both `isolate`
+(`RebuildScopeVisitor`) and `analyze` (`RebuildScopeAnalysisVisitor`) read from them.
+
+1. Add a realistic fixture under `test/fixtures/isolation/` and, if the new kind should be
+   measured, one under `test/fixtures/analysis/rebuild_scopes/`.
+2. Add the pattern to the shared constants/predicates rather than to one visitor.
+3. Add tests under `test/features/isolation/` and `test/features/analysis/`.
+4. A new scope type widens the `--scope-types` allowed values and the `scopeType` column, so
+   document it in [analyze](Commands-analyze) and [Output Formats](Output-Formats).
 
 ### A new validation check
 

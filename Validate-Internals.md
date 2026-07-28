@@ -59,8 +59,8 @@ former becomes a `Failure`, the latter a `Violation` inside a normal report.
 
 ## Locating the `State` subclass
 
-Both resolved units are walked with the analysis feature's existing `StateClassVisitor` (reused,
-not duplicated). This yields, per file, the `ClassDeclaration` node handed to check 2 and an
+Both resolved units are walked with the analysis feature's existing `RebuildScopeAnalysisVisitor`
+(reused, not duplicated), keeping only the `State` scopes it reports. This yields, per file, the `ClassDeclaration` node handed to check 2 and an
 `instanceId = hash(path:className)` (the same identity function [analyze](Commands-analyze) uses),
 reported as `baseInstanceId` / `mutationInstanceId`. No State class in the base →
 `ValidationException`; none in the mutation → a hard `seedsChanged` violation, but processing
@@ -156,7 +156,8 @@ ValidateCommand.run()                       # presentation: args, exit code
             └─ ValidationDataSourceImpl.validatePair
                  1. AnalysisContextCollection([base, mutation, deps?])
                  2. getResolvedUnit(base), getResolvedUnit(mutation)
-                 3. StateClassVisitor on both → ClassDeclaration + instanceId
+                 3. RebuildScopeAnalysisVisitor on both, State scopes only
+                    → ClassDeclaration + instanceId
                  4. run checks 1,2,3,5,6,7 → List<Violation>
                  5. return ValidationReport
 ```

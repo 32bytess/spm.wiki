@@ -10,14 +10,17 @@ under [run](Commands-run) (runtime). Field names and types here are taken direct
 
 ## Static analysis JSONL (`analyze`)
 
-One JSON object per line, one line per `State` class. The `analyze` output contains exactly these
-**17 fields** (`AnalysisResultModel.toJson`):
+One JSON object per line, one line per **rebuild scope** — a `State` subclass, a
+`ConsumerWidget`/`HookConsumerWidget`, or the builder callback of a state-management widget
+(`BlocBuilder`, `Consumer`, `Obx`, …). The `analyze` output contains exactly these
+**18 fields** (`AnalysisResultModel.toJson`):
 
 ```json
 {
   "instanceId": "42",
   "filePath": "lib/screens/shopping_cart_screen.dart",
-  "stateClassName": "_ShoppingCartScreenState",
+  "scopeName": "_ShoppingCartScreenState",
+  "scopeType": "State",
   "treeNonConstWidgetCount": 24,
   "treeMaxWidgetNestingDepth": 7,
   "treeListRenderingStrategy": 2,
@@ -39,9 +42,10 @@ One JSON object per line, one line per `State` class. The `analyze` output conta
 
 | Field | Type | Description |
 |---|---|---|
-| `instanceId` | string | ID for this `State` class: hash of the root-relative path + class name. Used to join with runtime profiler data. It is not unique across transplanted targets that share one file/class, so the benchmark pipeline keys by `sample_id` instead. |
+| `instanceId` | string | ID for this scope: hash of the root-relative path plus the scope name (and, for non-`State` scopes, its type and occurrence index). Used to join with runtime profiler data. It is not unique across transplanted targets that share one file/class, so the benchmark pipeline keys by `sample_id` instead. |
 | `filePath` | string | Source path relative to the analyzed project root. |
-| `stateClassName` | string | Name of the `State` subclass. |
+| `scopeName` | string | Class name of the scope, or `<Widget>_builder` for a builder callback (e.g. `BlocBuilder_builder`). *(Named `stateClassName` before rebuild-scope support.)* |
+| `scopeType` | string | Kind of rebuild scope: `State`, `ConsumerWidget`, or the builder widget name (`BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`, `Selector`, `Obx`, `GetX`, `GetBuilder`, `Observer`). |
 | `treeNonConstWidgetCount` | int | Non-const widget instantiations across reachable build bodies; excludes const boundaries and helper-body widgets. |
 | `treeMaxWidgetNestingDepth` | int | Maximum widget depth composed across reachable custom-widget build bodies. |
 | `treeListRenderingStrategy` | 0/1/2 | Worst list-rendering form across builds and helpers: 0 none, 1 lazy (`.builder`/`.separated`/`.custom`, slivers), 2 eager O(N) (concrete `children:` on a scroll list, or runtime-length `Column`/`Row`/`Wrap`/`Flex` children). *(Replaced the `buildUsesListViewBuilder` boolean on 2026-07-20.)* |
@@ -81,9 +85,20 @@ files can be normalized with this map:
 | `helperMethodMaxNestingDepth` | `helperMaxWidgetNestingDepth` |
 
 `usesLayoutDependentBuilder`, `iterationWidgetCount`, `valueObjectAllocCount`, and the identity
-keys (`instanceId`, `filePath`, `stateClassName`) are unchanged. The legacy boolean
+keys (`instanceId`, `filePath`, `stateClassName` — since renamed to `scopeName`) are unchanged. The legacy boolean
 `buildUsesListViewBuilder` maps onto the none/lazy levels of the ordinal only; it cannot
 express eager (2).
+
+### Rebuild-scope rows
+
+`analyze` emits one row per rebuild scope, so a file can contribute several overlapping rows: a
+`State` row counts the widgets built inside a nested `BlocBuilder` callback *and* the callback gets
+its own row. That is deliberate — a parent rebuild re-runs the callback, while the callback row
+measures the path its package can rebuild on its own.
+
+Use `--scope-types` to narrow the output (`--scope-types=State` reproduces the pre-rebuild-scope
+rows). `inject` only instruments `State` subclasses and skips rows of any other `scopeType`, so a
+full-scope JSONL can be passed to it unchanged.
 
 ---
 

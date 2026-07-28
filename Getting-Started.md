@@ -32,14 +32,18 @@ dart pub get
 With a global activation, the three core commands form a pipeline. A typical session:
 
 ```bash
-# 1. Static analysis: one JSONL record per State subclass
+# 1. Static analysis: one JSONL record per rebuild scope
 spm analyze --output results.jsonl /path/to/flutter/project
+
+#     …or restrict it to State subclasses only
+spm analyze --output results.jsonl --scope-types State /path/to/flutter/project
 
 # 2a. Inject instrumentation and run in one step (recommended; always --profile)
 spm run --jsonl results.jsonl --flutter run
 
 #     …or do the two steps separately:
 # 2b. Inject the SpmState base class into target State classes
+#     (rows for other scope types are skipped automatically)
 spm inject --jsonl results.jsonl /path/to/flutter/project
 
 # 3. Restore the original source when you're done

@@ -1,8 +1,9 @@
-# State Performance Metrics (SPM)
+# Scope Performance Metrics (SPM)
 
-**SPM** is a Flutter package with a Dart CLI. It locates every `State` class in a Flutter project,
-extracts rich build-tree metrics, optionally instruments those classes by swapping in an `SpmState`
-base class, and runs the app while collecting runtime data. Everything it produces is **JSONL**,
+**SPM** is a Flutter package with a Dart CLI. It locates every **rebuild scope** in a Flutter
+project — `State` classes, consumer widgets, and state-management builder callbacks — extracts
+rich build-tree metrics from each, optionally instruments the `State` classes by swapping in an
+`SpmState` base class, and runs the app while collecting runtime data. Everything it produces is **JSONL**,
 ready for profiling or ML pipelines.
 
 The profiler side integrates directly with Flutter (frame timings, `BuildContext`, widget-tree
@@ -37,7 +38,7 @@ between them.
 
 | Command | Role |
 |---|---|
-| [analyze](Commands-analyze)   | Static AST analysis. Finds `State` subclasses and extracts build-tree metrics as JSONL. |
+| [analyze](Commands-analyze)   | Static AST analysis. Finds every rebuild scope (`State`, `ConsumerWidget`, builder callbacks) and extracts build-tree metrics as JSONL. |
 | [inject](Commands-inject)     | Rewrites target `State` classes to `extends SpmState<T>`, or reverts them. Modes: `inject` / `remove`. |
 | [run](Commands-run)           | Injects, launches the app, connects to the Dart VM Service, and collects profiler events as JSONL. |
 | [isolate](Commands-isolate)   | Transplants rebuild scopes into standalone, compilable widgets for isolated profiling. |

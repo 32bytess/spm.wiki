@@ -1,7 +1,8 @@
 # Extracted Features
 
-Definitions of the build-tree features [analyze](Commands-analyze) records per `State` subclass.
-These are the 17 fields the analyzer actually emits; for the exact JSON keys and wire types, see
+Definitions of the build-tree features [analyze](Commands-analyze) records per rebuild scope —
+a `State` subclass, a `ConsumerWidget`/`HookConsumerWidget`, or a state-management builder
+callback. These are the 18 fields the analyzer actually emits; for the exact JSON keys and wire types, see
 **[Output Formats](Output-Formats)**.
 
 ---
@@ -9,10 +10,13 @@ These are the 17 fields the analyzer actually emits; for the exact JSON keys and
 ## How the tree is traversed
 
 All build metrics below are computed by one traversal (`TreeExtractor`); identity fields are
-assigned during State-class discovery. The metric scopes are easiest to understand from these
+assigned during scope discovery. The metric scopes are easiest to understand from these
 traversal rules:
 
-1. **Root.** Analysis starts at the `build()` body of the `State` subclass.
+1. **Root.** Analysis starts at the scope's body: the `build()` body of a `State` subclass or
+   consumer widget, or the callback body of a builder-pattern widget. Scopes nest, and the metrics
+   overlap deliberately — a `BlocBuilder` callback inside a `State.build()` is counted in the
+   `State` row (a parent rebuild re-runs it) *and* gets a row of its own.
 2. **Custom child widgets.** Every *non-const* instantiation of a **custom widget class** (any
    class outside the Dart SDK and `package:flutter`) is followed: that class's own `build()` body
    is resolved and analyzed too, breadth-first, transitively through grandchildren. A custom
@@ -51,9 +55,10 @@ traversal rules:
 
 | Feature | Type | Description |
 |---|---|---|
-| `instanceId` | `String` | Stable ID for the record: a 31-bit hash of `"<root-relative file path>:<class name>"` (forward slashes on every platform), rendered as hex. Relative to the analyzed project root, so the ID is stable across machines and checkout directories. Used to join static features with runtime profiler events emitted under the same ID. *(Hashed from the absolute path before 2026-07-20; older JSONL files carry machine-specific IDs.)* |
-| `filePath` | `String` | Source file containing the `State` subclass, **relative to the analyzed project root** (the same path the ID hashes). |
-| `stateClassName` | `String` | Name of the `State` subclass (e.g. `_MyWidgetState`). |
+| `instanceId` | `String` | Stable ID for the record: a 31-bit hash of `"<root-relative file path>:<class name>"` for a `State` scope, or `"<root-relative file path>:<scopeType>:<scopeName>#<n>"` for any other rebuild scope (forward slashes on every platform), rendered as hex. Relative to the analyzed project root, so the ID is stable across machines and checkout directories. Used to join static features with runtime profiler events emitted under the same ID. *(Hashed from the absolute path before 2026-07-20; older JSONL files carry machine-specific IDs.)* |
+| `filePath` | `String` | Source file containing the rebuild scope, **relative to the analyzed project root** (the same path the ID hashes). |
+| `scopeName` | `String` | Class name of the scope (e.g. `_MyWidgetState`), or `<Widget>_builder` for a builder callback (e.g. `BlocBuilder_builder`). *(Named `stateClassName` before rebuild-scope support.)* |
+| `scopeType` | `String` | Kind of rebuild scope: `State`, `ConsumerWidget`, or the builder widget name (`BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`, `Selector`, `Obx`, `GetX`, `GetBuilder`, `Observer`). |
 
 ---
 
