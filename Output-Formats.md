@@ -1,19 +1,16 @@
-# Output Formats
+# Output formats
 
-Every SPM command emits **JSON Lines (JSONL)**: one self-contained JSON object per line. This page
-documents the schemas produced by [analyze](Commands-analyze) (static) and the instrumented app
-under [run](Commands-run) (runtime). Field names and types here are taken directly from the
-`toJson` methods in `lib/src/features/*/data/models/`. For the meaning of each analysis metric, see
-**[Extracted Features](Extracted-Features)**.
-
----
+`analyze` and the instrumented app write JSON Lines: one self-contained JSON object per line. The
+field names and types below come from the `toJson` methods in
+`lib/src/features/*/data/models/`. [Extracted Features](Extracted-Features) explains how each static
+metric is calculated.
 
 ## Static analysis JSONL (`analyze`)
 
-One JSON object per line, one line per **rebuild scope** — a `State` subclass, a
+One JSON object is written for each rebuild scope: a `State` subclass, a
 `ConsumerWidget`/`HookConsumerWidget`, or the builder callback of a state-management widget
 (`BlocBuilder`, `Consumer`, `Obx`, …). The `analyze` output contains exactly these
-**18 fields** (`AnalysisResultModel.toJson`):
+18 fields (`AnalysisResultModel.toJson`):
 
 ```json
 {
@@ -100,8 +97,6 @@ Use `--scope-types` to narrow the output (`--scope-types=State` reproduces the p
 rows). `inject` only instruments `State` subclasses and skips rows of any other `scopeType`, so a
 full-scope JSONL can be passed to it unchanged.
 
----
-
 ## Runtime profiler JSONL (`run` / instrumented app)
 
 Two event types are emitted, distinguished by the `event` field. Which one you get depends on the
@@ -109,7 +104,7 @@ Flutter build mode (see [inject](Commands-inject)): `--profile` → `performance
 `--debug` → `dataflow-metric`. Every event carries a `timestamp` (ISO-8601) and the `instanceId`
 that joins back to the [static-analysis](#static-analysis-jsonl-analyze) record.
 
-**Performance event**, emitted under `--profile` (`PerformanceMetricsModel.toJson`):
+Performance event, emitted under `--profile` (`PerformanceMetricsModel.toJson`):
 
 ```json
 {
@@ -127,7 +122,7 @@ that joins back to the [static-analysis](#static-analysis-jsonl-analyze) record.
 | `instanceId` | string | The instrumented `State` instance. |
 | `buildSpan` | int | Build duration of the matched rebuild frame, in **microseconds** (`0` on the 5-second timeout fallback). |
 
-**Dataflow event**, emitted under `--debug` (`DataflowMetricsModel.toJson`):
+Dataflow event, emitted under `--debug` (`DataflowMetricsModel.toJson`):
 
 ```json
 {

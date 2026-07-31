@@ -1,9 +1,8 @@
 # Contributing
 
-Thanks for considering a contribution to SPM. This page covers the workflow and the
-project-specific conventions a change is expected to follow. For build/test commands and the
-testing rules in depth, see **[Development](Development)**; for the layer model, see
-**[Architecture](Architecture)**.
+This page explains where an SPM change belongs and what evidence should accompany it. See
+[Development](Development) for the full test commands and [Architecture](Architecture) for the
+layer boundaries.
 
 ## Getting set up
 
@@ -15,7 +14,7 @@ dart analyze     # must be clean
 dart test        # must be green
 ```
 
-Requirements match the rest of the toolchain: **Dart SDK ≥ 3.9**, **Flutter ≥ 3.3**.
+Requirements match the rest of the toolchain: Dart 3.9.2 or newer and Flutter 3.3 or newer.
 
 ## Before you open a PR
 
@@ -39,8 +38,8 @@ Use a topic branch (not `master`) and keep the commit history readable.
 
 ## Code conventions
 
-These are enforced by review, and most are called out in
-[Architecture](Architecture) / [Development](Development):
+These conventions are enforced in review and described further in [Architecture](Architecture) and
+[Development](Development):
 
 - **Type aliases.** Use the aliases in `src/core/types.dart` (`Result<T>`, `AsyncResult<T>`,
   `AsyncVoidResult`, `AsyncVoid`, `JsonRecord`, …); never spell the full types out inline.

@@ -1,8 +1,7 @@
 # `inject`: code transformation
 
-The `inject` command instruments a target project so its `State` subclasses report runtime metrics.
-Driven by the JSONL manifest from [analyze](Commands-analyze), it rewrites each target `State`
-class to extend SPM's `SpmState` base class, and a `remove` mode reverts every change.
+`inject` reads the JSONL manifest from [analyze](Commands-analyze) and changes each matching `State`
+class to extend SPM's `SpmState` base class. The `remove` mode restores the original classes.
 
 ## Usage
 
@@ -46,7 +45,7 @@ For each target `State` class listed in the manifest, `inject` mode:
 
 ## How runtime metrics get selected
 
-`inject` does **not** choose between performance and dataflow measurement. That happens at
+`inject` does not choose between performance and dataflow measurement. That happens at
 runtime, inside `SpmState.setState`, based on the Flutter build mode:
 
 | Build mode | Runtime call | Emitted event |
@@ -60,11 +59,11 @@ So the same injected code produces performance metrics under `--profile` and dat
 
 ## Notes
 
-- Always run `--mode remove` to restore the source once profiling is complete.
+- Run `--mode remove` to restore the source once profiling is complete.
 - Injection is driven by the `analyze` manifest, so re-run [analyze](Commands-analyze) whenever the
   target source changes.
 
 ## Related
 
-- [run](Commands-run) applies injection **and** launches the app (always in `--profile`) in one step.
+- [run](Commands-run) applies injection and launches the app in `--profile` mode in one step.
 - [Output Formats](Output-Formats) documents the runtime JSONL the instrumented app emits.

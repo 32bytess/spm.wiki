@@ -1,22 +1,20 @@
 # `validate`: structural-mutation gate
 
-`spm validate` decides whether a **mutation** `.dart` file is a *clean structural variant* of its
-**base** file: the two may differ **only in widget-tree structure**. Imports, state seeds, rendered
-content, and compilability must be identical.
+`spm validate` checks whether a mutation differs from its base only in widget-tree structure.
+Imports, state seeds, rendered content, and compilability must remain unchanged.
 
-It is a static gate for workflows that need to compare a base widget against a generated or
-hand-written structural variant:
+This gives generators and benchmark pipelines a static gate before they run a structural variant:
 
 ```
 delta(AST structure)  →  delta(buildSpan)
 ```
 
-If a mutation changed a dependency, a seed value, or a displayed string *at the same time* as the
+If a mutation changed a dependency, a seed value, or a displayed string at the same time as the
 widget structure, any measured `buildSpan` difference would be tangled with a hidden data/logic
-change. `spm validate` rejects such pairs before runtime measurement. It is **static-only**: it
+change. `spm validate` rejects such pairs before runtime measurement. It is static-only: it
 never runs the mutation, and everything operates on the resolved AST.
 
-> **Status:** The current command supports single-pair validation and JSON output. It implements
+> Status: The current command supports single-pair validation and JSON output. It implements
 > import, seed/member, rendered-content, compile, forbidden-construct, and no-op checks. Value-drift
 > checks, batch validation, and feature-delta audits are planned but not yet implemented.
 
@@ -57,7 +55,7 @@ spm validate --base <base.dart> --mutation <mutation.dart>
 
 ## What is valid vs. rejected
 
-**Valid** (structure changed, rendered values unchanged):
+Valid: structure changed and rendered values stayed the same.
 
 ```dart
 // base                    // mutation
@@ -69,7 +67,7 @@ Column(                    Row(
 )                          )
 ```
 
-**Rejected** if a visible value changed (`Text("42")` → `Text("43")`), or an existing label was
+The pair is rejected if a visible value changed (`Text("42")` → `Text("43")`), or an existing label was
 duplicated/removed (occurrence count is compared, not just the distinct set).
 
 ## The checks
@@ -87,16 +85,16 @@ generator's retry or repair loop.
 | 6 | `forbiddenConstruct` | The mutation must not use timing-dependent constructs: `async`/`await`, `Future`/`Stream`/`Timer`/`Random`/`Animation*`/`Ticker*`/`HttpClient`, `DateTime.now()`, or `dart:io`/`dart:async`/`dart:isolate`/`http`/`dio` imports. |
 | 7 | `noOp` | `base.toSource() == mutation.toSource()` fails: a mutation must contain a real structural change (comment/reformat-only edits still count as a no-op). |
 
-**Not yet implemented:** `valueDrift`, `featureDeltaTangled`, and `derivationDrift`. These already
+The `valueDrift`, `featureDeltaTangled`, and `derivationDrift` checks are not implemented yet. Their codes already
 exist in the `ViolationCode` enum so the JSON schema is stable, but no check emits them yet;
 `featureDelta` in the report is currently `{}`.
 
 ## Output
 
-**Human mode** logs each violation through `SpmLogger` (`[severity] code: detail`, hard ones to
+Human mode logs each violation through `SpmLogger` (`[severity] code: detail`, hard ones to
 stderr) and ends with a `PASS` / `FAIL` summary line.
 
-**`--json` mode** writes exactly one JSON object to raw stdout (bypassing `SpmLogger`, whose
+`--json` mode writes exactly one JSON object to raw stdout (bypassing `SpmLogger`, whose
 `[spm]:` prefix would break `json.loads`):
 
 ```json

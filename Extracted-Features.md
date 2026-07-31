@@ -1,11 +1,8 @@
-# Extracted Features
+# Extracted features
 
-Definitions of the build-tree features [analyze](Commands-analyze) records per rebuild scope —
-a `State` subclass, a `ConsumerWidget`/`HookConsumerWidget`, or a state-management builder
-callback. These are the 18 fields the analyzer actually emits; for the exact JSON keys and wire types, see
-**[Output Formats](Output-Formats)**.
-
----
+`analyze` records these build-tree features for each rebuild scope: a `State` subclass, a
+`ConsumerWidget` or `HookConsumerWidget`, or a supported state-management builder callback. The
+analyzer emits 18 fields. [Output Formats](Output-Formats) lists their JSON keys and wire types.
 
 ## How the tree is traversed
 
@@ -20,17 +17,17 @@ traversal rules:
 2. **Custom child widgets.** Every *non-const* instantiation of a **custom widget class** (any
    class outside the Dart SDK and `package:flutter`) is followed: that class's own `build()` body
    is resolved and analyzed too, breadth-first, transitively through grandchildren. A custom
-   **StatefulWidget** child has no `build()` of its own, so its **State class's** `build()` is what
+   `StatefulWidget` child has no `build()` of its own, so its state class's `build()` is what
    reruns on rebuild, so the traversal resolves the State class (from the `createState()` body,
    falling back to the library's `extends State<Widget>` declaration) and analyzes that instead.
    Each class is analyzed **once** per record, even if instantiated many times.
 3. **Helper methods.** A reference to a widget-returning callable inside the widget tree (nested in
    widget arguments or in a `return` expression) is treated as a *helper*. Three reference forms
-   count: a direct invocation (`_buildRow()`), a **method tear-off** (`items.map(_buildRow)`,
-   `itemBuilder: _buildRow`), and an explicit **widget-returning getter** (`_header`). Resolution is
-   element-based, so instance methods, static methods of other classes, and **top-level widget
-   functions** all resolve; plain widget *fields* (synthetic getters) are data, not helpers, and are
-   excluded. Helper bodies feed the `helper*` widget features, **and** their execution cost signals
+   count: a direct invocation (`_buildRow()`), a method tear-off (`items.map(_buildRow)`,
+   `itemBuilder: _buildRow`), and an explicit widget-returning getter (`_header`). Resolution is
+   element-based, so instance methods, static methods of other classes, and top-level widget
+   functions all resolve; plain widget *fields* (synthetic getters) are data, not helpers, and are
+   excluded. Helper bodies feed the `helper*` widget features, and their execution cost signals
    (iterations, per-element widgets, allocations, list-rendering strategy, layout-dependent
    builders, and decision points) merge into the corresponding aggregate output features, because
    helpers run as part of `build()`. Helper→helper chains are followed, and helpers of custom child
@@ -49,8 +46,6 @@ traversal rules:
 "Across the build tree" below always means: the root `build()` **plus** every custom child widget's
 `build()` reached by rule 2.
 
----
-
 ## Identity
 
 | Feature | Type | Description |
@@ -60,8 +55,6 @@ traversal rules:
 | `scopeName` | `String` | Class name of the scope (e.g. `_MyWidgetState`), or `<Widget>_builder` for a builder callback (e.g. `BlocBuilder_builder`). *(Named `stateClassName` before rebuild-scope support.)* |
 | `scopeType` | `String` | Kind of rebuild scope: `State`, `ConsumerWidget`, or the builder widget name (`BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`, `Selector`, `Obx`, `GetX`, `GetBuilder`, `Observer`). |
 
----
-
 ## Build tree: widget counts
 
 | Feature | Type | Description |
@@ -70,8 +63,6 @@ traversal rules:
 | `treeMaxWidgetNestingDepth` | `int` | Deepest widget nesting level reached across the build tree. Depth composes across classes: a child widget instantiated at depth *d* whose own build reaches internal depth *k* yields an absolute depth of *d + k* (for a StatefulWidget child, *k* is measured in its State class's build). A `const` widget occupies its own level but its subtree adds nothing. Custom widgets instantiated inside helper bodies restart from depth 0 (helper nesting is tracked separately in `helperMaxWidgetNestingDepth`). |
 | `treeConstWidgetCount` | `int` | Number of `const` widget instantiations across the build tree, as a raw count, not a ratio. Because of the const boundary rule, an entire const subtree counts as **1**, and const widgets inside helper bodies are folded into `helperWidgetCount` instead. *(Emitted as `constConstructorRatio` before 2026-07-18; older JSONL files use that key.)* |
 | `rootBuildReturnsConstWidget` | `bool` (0/1) | Whether the top-level return expression of the **root** `build()` is a `const` instantiation. Applies to both `return const …;` statements and expression bodies (`Widget build(_) => const …;`). Returns inside closures never set it, whether the closure sits in widget arguments or in the build preamble. |
-
----
 
 ## Build tree: list rendering and layout
 
@@ -83,8 +74,6 @@ bodies**); a match anywhere counts.
 | `treeListRenderingStrategy` | `int` (0/1/2) | The most expensive list-shaped rendering form reachable from `build()`, ranked by UI-thread build cost and aggregated as the **max**. **0** = none: no list-shaped multi-child rendering, including a fixed-arity `children:` literal (an `if`-element is an O(1) branch, not a scaling child count). **1** = lazy / viewport-bounded: `ListView`/`GridView` `.builder`/`.separated`/`.custom`, or a `SliverList`/`SliverGrid`. **2** = eager / O(N): a `ListView`/`GridView` fed a concrete `children:` (every child builds on every rebuild, no viewport culling), or a `Column`/`Row`/`Wrap`/`Flex` whose `children:` is **runtime-length**. Runtime-length is decided by the *shape* of the expression, not an op whitelist: a spread or `for`-element inside the literal, or any non-literal expression such as a bare list variable, `items.map(…).toList()`, `List.generate(…)`, or a helper call. *(Replaces the boolean `buildUsesListViewBuilder` on 2026-07-20; the boolean missed every eager form, including `SingleChildScrollView` over a mapped `Column`.)* |
 | `usesLayoutDependentBuilder` | `bool` (0/1) | The tree instantiates `LayoutBuilder`, `CustomMultiChildLayout`, or `Flow`, widgets whose build depends on incoming layout constraints. |
 
----
-
 ## Build tree: complexity and iteration
 
 | Feature | Type | Description |
@@ -95,8 +84,6 @@ bodies**); a match anywhere counts.
 | `helperReferenceCount` | `int` | Number of **reference sites** of widget-returning helpers inside build bodies (root + custom children): direct invocations, method tear-offs, and explicit getter reads (rule 3 above). Reference sites, not distinct methods: calling `_buildRow()` three times counts 3. Not counted: references made from inside helper bodies, linear collection ops that happen to yield a `Widget` (e.g. `firstWhere` on a `List<Widget>`, which is an iteration, see `treeIterationCount`), any member named `build` (e.g. `super.build(context)` from the keep-alive mixin), plain widget fields (synthetic getters), and invocations of function-typed variables or closures. |
 | `iterationWidgetCount` | `int` | Non-const widget instantiations inside a **per-element scope**, summed across build bodies and helper bodies: a loop body, a linear-collection-op callback (`.map((e) => Card(...))`), or the argument list of a lazy `ListView`/`GridView` constructor (`itemBuilder` runs per visible element). The per-element cost multiplier of a rebuild: distinguishes ten one-shot widgets from one widget built ten times. *(Added 2026-07-20; motivated by loop-cost findings in performance/energy prediction literature.)* |
 | `valueObjectAllocCount` | `int` | Non-const, non-widget instance creations (`EdgeInsets`, `TextStyle`, `BoxDecoration`, …) across build and helper bodies. This is the allocation/GC pressure paid on every rebuild. `const` value objects are canonicalized and excluded, so const-ing a padding lowers this count. *(Added 2026-07-20; motivated by allocation-density findings in energy prediction literature.)* |
-
----
 
 ## Helper methods
 

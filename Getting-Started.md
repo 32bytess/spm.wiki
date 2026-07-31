@@ -1,68 +1,69 @@
-# Getting Started
+# Getting started
 
-## Requirements
+SPM requires Dart 3.9.2 or newer and Flutter 3.3 or newer.
 
-- **Dart SDK ≥ 3.9** / **Flutter ≥ 3.3**
+## Install the CLI
 
-## Installation
-
-Package page: [pub.dev/packages/spm](https://pub.dev/packages/spm)
-
-Install the CLI globally from pub.dev:
+Install SPM globally from pub.dev:
 
 ```bash
 dart pub global activate spm
 ```
 
-Or add SPM as a dev dependency in a Flutter project and run it locally:
+If you prefer a project-local command, add it as a development dependency:
 
 ```bash
 flutter pub add dev:spm
 dart run spm:spm analyze --output results.jsonl /path/to/flutter/project
 ```
 
-To work on SPM itself, from the repo root:
+Run `dart pub get` from the repository root when working on SPM itself.
+
+## Analyze and profile a project
+
+Start by creating one static-analysis row for every rebuild scope:
 
 ```bash
-dart pub get
+spm analyze --output results.jsonl /path/to/flutter/project
 ```
 
-## A first end-to-end run
-
-With a global activation, the three core commands form a pipeline. A typical session:
+To analyze only `State` subclasses, narrow the scope types:
 
 ```bash
-# 1. Static analysis: one JSONL record per rebuild scope
-spm analyze --output results.jsonl /path/to/flutter/project
-
-#     …or restrict it to State subclasses only
 spm analyze --output results.jsonl --scope-types State /path/to/flutter/project
+```
 
-# 2a. Inject instrumentation and run in one step (recommended; always --profile)
+The simplest profiling path lets `run` inject the `SpmState` base class, launch Flutter in profile
+mode, and restore the source afterward:
+
+```bash
 spm run --jsonl results.jsonl --flutter run
+```
 
-#     …or do the two steps separately:
-# 2b. Inject the SpmState base class into target State classes
-#     (rows for other scope types are skipped automatically)
+You can perform the transformation separately when you need to control the Flutter command:
+
+```bash
 spm inject --jsonl results.jsonl /path/to/flutter/project
-
-# 3. Restore the original source when you're done
+# Launch the instrumented app here.
 spm inject --jsonl results.jsonl --mode remove /path/to/flutter/project
 ```
 
-Two commands stand outside the main pipeline:
+Always remove a standalone injection when the profiling run is finished.
+
+## Use the standalone commands
+
+`isolate` extracts rebuild scopes into smaller Dart files:
 
 ```bash
-# Extract rebuild scopes into standalone, compilable widgets
 spm isolate --output-dir ./isolated_widgets /path/to/flutter/project
+```
 
-# Statically check that a mutation is a clean structural variant of a base file
+`validate` checks that a mutation changes widget-tree structure without changing frozen content or
+state:
+
+```bash
 spm validate --base base.dart --mutation mutation.dart
 ```
 
-## Where to next
-
-- Per-command references: [analyze](Commands-analyze) · [inject](Commands-inject) ·
-  [run](Commands-run) · [isolate](Commands-isolate) · [validate](Commands-validate)
-- [Output Formats](Output-Formats) for what the JSONL actually contains.
-- [Architecture](Architecture) for how the code is organized.
+Continue with the individual command pages for flags and failure behavior. [Output
+Formats](Output-Formats) describes the records produced by `analyze` and `run`.

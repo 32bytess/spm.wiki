@@ -1,23 +1,22 @@
 # `validate`: AST internals
 
-A code-level companion to [Commands: validate](Commands-validate). That page is the feature spec
-(surface, exit codes, JSON schema, workflow role). This one explains **how each check actually
-inspects the code**: which layer of the analyzer it reads, and where the comparison is structural
-vs. string-on-normalized-source. Everything here reflects the checks currently implemented in
-`lib/src/features/validation/`.
+A code-level companion to [the `validate` command](Commands-validate). The command page owns the
+CLI surface, exit codes, and JSON schema. This page follows each implemented check into
+`lib/src/features/validation/` and identifies whether it reads the syntax tree or the resolved
+element model.
 
-## TL;DR
+## What the validator reads
 
-`spm validate` is **static and AST-based end to end**, with no regex, no text scraping, and no
-`dart analyze` subprocess. Both files are fully *resolved* by the `analyzer` package, and every
+`spm validate` is static and AST-based from end to end. It uses no regex, text scraping, or
+`dart analyze` subprocess. Both files are resolved by the `analyzer` package, and every
 check reads either the resolved AST nodes or the semantic element model derived from them.
 
-Two layers of "AST" are in play, and the distinction is the whole point:
+Two analyzer layers are involved:
 
 | Layer | What it is | Which checks use it |
 |---|---|---|
-| **Resolved element model** | Semantic model from resolution: canonical library URIs, resolved types, compiler diagnostics | Check 1 (imports), Check 5 (compile) |
-| **Syntax tree (AST nodes)** | The parsed tree: `ClassDeclaration`, `InstanceCreationExpression`, `AwaitExpression`, … | Checks 2, 3, 6, 7, and State-class location |
+| Resolved element model | Semantic model from resolution: canonical library URIs, resolved types, compiler diagnostics | Check 1 (imports), Check 5 (compile) |
+| Syntax tree (AST nodes) | The parsed tree: `ClassDeclaration`, `InstanceCreationExpression`, `AwaitExpression`, … | Checks 2, 3, 6, 7, and State-class location |
 
 ## Resolution: one context, two units
 
@@ -42,9 +41,9 @@ final mutationResult = await collection.contextFor(mutationPath)
 
 Sharing one collection is deliberate:
 
-- the mutation resolves against the **real, unmodified** `dependencies.dart`, so dependency
+- the mutation resolves against the real, unmodified `dependencies.dart`, so dependency
   conditions can't silently drift between the two files;
-- the compile check (check 5) is **free**, because the resolver already computed the diagnostics, so
+- the compile check (check 5) needs no subprocess because the resolver already computed diagnostics, so
   no subprocess is needed.
 
 ### Resolution outcomes

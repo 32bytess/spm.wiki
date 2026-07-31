@@ -1,9 +1,8 @@
 # `isolate`: targeted profiling
 
-The `isolate` command enables **targeted profiling**. It extracts specific *rebuild scopes*
-(such as a Flutter `State` class or a `BlocBuilder`) from a complex application and *transplants*
-them into standalone, compilable Dart files. This lets you profile and optimize specific UI
-segments in isolation, removing the noise and overhead of the rest of the app.
+`isolate` extracts rebuild scopes such as a Flutter `State` class or a `BlocBuilder` callback into
+standalone Dart files. The smaller files make it possible to profile one UI segment without running
+the rest of the application.
 
 ## Usage
 
@@ -23,38 +22,43 @@ spm isolate -o ./isolation-output -j map.jsonl /path/to/project
 
 ## How it works
 
-The isolation process runs several stages of static analysis and code transformation.
+Isolation combines static analysis with source transformation.
 
 ### 1. Discovery
-An AST visitor scans the target directories for **rebuild boundaries**:
-- **Classes:** subclasses of `State`, `ConsumerWidget`, or `HookConsumerWidget`.
-- **Builder patterns:** the anonymous builder functions of `BlocBuilder`, `Consumer`, `Selector`,
-  `Obx`, `GetX`, `Observer`, `StreamBuilder`, and similar widgets.
 
-### 2. Normalization & transplantation
+An AST visitor scans the target directories for rebuild boundaries:
+
+- Classes that extend `State`, `ConsumerWidget`, or `HookConsumerWidget`.
+- Anonymous builder functions passed to `BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`,
+  `Selector`, `Obx`, `GetX`, `GetBuilder`, or `Observer`.
+
+### 2. Normalization and transplantation
+
 The `TransplantExtractor` converts a discovered scope into a new, self-contained `StatefulWidget`
 (`GeneratedWidget`).
-- For a **State class**, SPM also finds its companion `StatefulWidget` to extract fields and
+
+- For a `State` class, SPM also finds its companion `StatefulWidget` to extract fields and
   constructors.
-- For a **builder function**, SPM extracts its parameters (e.g. `state`, `model`) and converts
+- For a builder function, SPM extracts parameters such as `state` or `model` and converts
   them into fields on the new state.
 
 ### 3. Transitive dependency resolution
+
 To keep the generated file compilable, SPM recursively crawls the code for every referenced symbol:
-- **Internal dependencies:** methods, fields, and getters used within the same class/file are
-  moved into the new file.
-- **External dependencies:** a custom Widget, Enum, or Painter from another file is resolved,
-  extracted, and its own dependencies followed recursively.
-- **UI-only filtering:** SPM only follows dependencies for UI elements (Widgets, Enums, Painters,
-  Routes). It intentionally skips business logic, models, and services, assuming they will be
-  mocked or provided.
-- **Smart imports:** the necessary `package:flutter` and `dart:` imports are collected automatically.
+
+- Methods, fields, and getters used within the same class or file move into the generated file.
+- A custom widget, enum, or painter from another file is extracted along with its own dependencies.
+- Business logic, models, and services are left out; the generated target may need mocks or values
+  supplied by the benchmark harness.
+- Required `package:flutter` and `dart:` imports are collected automatically.
 
 ### 4. Visual transformation (skeletonization)
-Isolated widgets often lack the original project's assets. The **Skeletonizer**:
+
+Isolated widgets often lack the original project's assets. The `Skeletonizer`:
+
 - Identifies widgets like `Image.network`, `AssetImage`, or `SvgPicture`.
 - Replaces them with lightweight placeholders.
-- Ensures the widget can still lay out and render without crashing on missing files.
+- Keeps missing image files from preventing layout and rendering.
 
 ## Output structure
 
@@ -88,17 +92,15 @@ Links each isolated file back to its original source. One JSON object per line:
 | `isolatedPath` | Absolute path of the generated standalone file. |
 | `name` | Name of the extracted class or builder-owning widget. |
 
-## Why use isolation?
+## When isolation fits
 
-- **Reduced noise.** Frame timings aren't affected by unrelated background tasks or complex trees.
-- **Speed.** Hot reload is much faster on a single-widget file.
-- **Targeted benchmarking.** Wrap the `GeneratedWidget` in a benchmark loop to measure the exact
-  cost of a specific rebuild.
-- **Environment control.** With dependencies minimized, mocking the state or data passed in is easy.
+Use an isolated scope when a whole application adds unrelated work to frame timings or when a
+benchmark needs direct control of the values passed into one builder. The generated
+`GeneratedWidget` can be placed in a benchmark loop and supplied with controlled inputs.
 
 ## Limitations
 
-- **Logic stripping.** Because SPM skips non-UI dependencies, logic involving complex models or
+- Because SPM skips non-UI dependencies, code involving complex models or
   services may need manual adjustment or mocking in the generated file.
-- **Asset dependencies.** The Skeletonizer handles images, but custom fonts or localized strings
+- The `Skeletonizer` handles images, but custom fonts or localized strings
   may still need manual setup if critical to the widget.

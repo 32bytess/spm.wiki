@@ -1,13 +1,10 @@
 # `analyze`: static analysis
 
-The `analyze` command is the static-analysis engine of the SPM toolchain. It performs deep
-**AST** (Abstract Syntax Tree) inspection of Flutter projects to find every **rebuild scope** —
-`State` subclasses, `ConsumerWidget`/`HookConsumerWidget` classes, and the builder callbacks of
-state-management widgets — and extract rich performance-related metrics from each one's body.
+`analyze` resolves the Dart AST for a Flutter project and finds its rebuild scopes: `State`
+subclasses, `ConsumerWidget` and `HookConsumerWidget` classes, and callbacks passed to supported
+state-management builders. It writes one JSONL row of build-tree metrics per scope.
 
-These metrics are the foundation for identifying "heavy" widgets that may benefit from
-optimization, refactoring, or [targeted profiling](Commands-isolate). Its output is also the
-manifest consumed by [inject](Commands-inject) and [run](Commands-run).
+The same output serves as the manifest for [inject](Commands-inject) and [run](Commands-run).
 
 ## Usage
 
@@ -54,22 +51,16 @@ Scanned 142 files (3 skipped with compile errors); found 47 rebuild scopes (Stat
 
 ## Output
 
-One JSON object per line, one line per rebuild scope, tagged with its `scopeType`. See **[Output Formats](Output-Formats)**
-for the full field reference and an example record, and **[Extracted Features](Extracted-Features)**
-for the precise definition of each metric.
+One JSON object is written per rebuild scope and tagged with its `scopeType`. [Output
+Formats](Output-Formats) gives the field reference and an example record. [Extracted
+Features](Extracted-Features) defines each metric.
 
-## Why run analysis?
+## Working with the results
 
-- **Inventory generation.** Automatically find all stateful logic in a large codebase.
-- **Performance auditing.** Surface "hotspots" by filtering for high widget counts or nesting depth.
-- **Refactoring guide.** Locate components that lean on many helper methods; they are prime
-  candidates for extraction into dedicated `StatelessWidget`s.
-- **Injection preparation.** The output is the manifest that [inject](Commands-inject) and
-  [run](Commands-run) use to decide where to instrument profiling code.
+Pass one or more feature directories when a whole-project result would be too broad. Use
+`--scope-types State` when the output will be used only for `SpmState` injection; `inject` can also
+accept a full manifest and skip the other scope kinds itself.
 
-## Best practices
-
-- **Targeted scans.** Running `analyze` on specific feature directories keeps result analysis
-  more manageable than scanning an entire project at once.
-- **JSONL tooling.** Process the output with `jq` or Python to generate reports and
-  visualizations of your project's UI complexity.
+Because scopes can nest, summing every row in a file double-counts work shared by a parent scope and
+its nested builder callback. Filter or group by `scopeType` according to the question being asked.
+JSONL tools such as `jq` can process the file without loading it as one large JSON array.

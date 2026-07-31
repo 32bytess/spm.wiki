@@ -1,9 +1,8 @@
 # Architecture
 
-SPM exposes one public library, `package:spm/spm.dart`, for Flutter code that needs `SpmState`.
-The CLI implementation is internal under `lib/src/` and follows **Clean Architecture** with
-independent feature modules under `lib/src/features/`. Each feature has the same internal layout:
-`data/` → `domain/` → `presentation/`.
+SPM exposes one public library, `package:spm/spm.dart`, for Flutter code that uses `SpmState`. The
+CLI remains internal under `lib/src/`. Its five feature modules separate data access, domain logic,
+and command wiring with a `data/` → `domain/` → `presentation/` layout.
 
 ## Top-level layout
 

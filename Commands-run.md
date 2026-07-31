@@ -1,6 +1,6 @@
 # `run`: inject + run
 
-The `run` command injects profiler code and launches the app in one step, always in **`--profile`**
+`run` injects profiler code and launches the app in one step, always in `--profile`
 mode. It connects to the Dart VM Service and saves profiler events to JSONL as the app runs.
 
 ## Usage
@@ -35,7 +35,7 @@ spm run --no-inject --flutter run
 | `--verbose` | `-v` | Print progress to stdout. |
 | `--flutter [args…]` | | Separator. Everything after it is forwarded to the Flutter CLI. |
 
-There is **no `--mode` flag**. `run` always launches in `--profile`, so it collects
+There is no `--mode` flag. `run` always launches in `--profile`, so it collects
 `performance_metric` events. To collect `dataflow-metric` events instead, [inject](Commands-inject)
 the project and launch it yourself in `--debug` (see [Output Formats](Output-Formats)).
 
@@ -57,8 +57,8 @@ the app.
 
 ## Output
 
-See **[Output Formats](Output-Formats)** for the `performance_metric` event schema (`run` always
-runs in `--profile`, so this is what it produces).
+[Output Formats](Output-Formats) defines the `performance_metric` event schema. `run` always
+runs in `--profile`, so this is what it produces.
 
 ## Related
 

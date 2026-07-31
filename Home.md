@@ -1,24 +1,18 @@
 # Scope Performance Metrics (SPM)
 
-**SPM** is a Flutter package with a Dart CLI. It locates every **rebuild scope** in a Flutter
-project — `State` classes, consumer widgets, and state-management builder callbacks — extracts
-rich build-tree metrics from each, optionally instruments the `State` classes by swapping in an
-`SpmState` base class, and runs the app while collecting runtime data. Everything it produces is **JSONL**,
-ready for profiling or ML pipelines.
+SPM is a Dart CLI and Flutter package for measuring rebuild scopes. It finds `State` classes,
+consumer widgets, and state-management builder callbacks, then records static build-tree features
+for each scope as JSONL. It can also instrument `State` classes and collect runtime measurements
+from a profile-mode Flutter process.
 
-The profiler side integrates directly with Flutter (frame timings, `BuildContext`, widget-tree
-analysis). The CLI (`analyze`, `inject`, `run`, `isolate`, `validate`) is available as the `spm`
-executable after `dart pub global activate spm`, or through `dart run spm:spm` from a project
-that depends on the package.
+The package installs an `spm` executable. Flutter code that SPM instruments uses the public
+`package:spm/spm.dart` API.
 
 Package page: [pub.dev/packages/spm](https://pub.dev/packages/spm)
 
----
+## Commands in the workflow
 
-## The pipeline
-
-SPM's commands form a pipeline. Static analysis produces a manifest, injection instruments the
-code, and `run` executes the app and collects runtime measurements.
+Static analysis produces the manifest consumed by injection and profiling:
 
 ```mermaid
 flowchart LR
@@ -27,47 +21,36 @@ flowchart LR
     inject --> source[instrumented source]
     source --> run([run])
     run --> profiler[profiler.jsonl]
-    results -. "run does inject + launch in one step" .-> run
+    results -. "run injects and launches in one step" .-> run
 
-    isolate([isolate]) --> widgets[standalone widgets<br/>for targeted benchmarking]
-    validate([validate]) --> gate["static gate:<br/>clean structural variant of the base?"]
+    isolate([isolate]) --> widgets[standalone widgets]
+    validate([validate]) --> gate[structural mutation gate]
 ```
 
-Commands are the rounded nodes; the rectangles are the JSONL and source artifacts that flow
-between them.
-
-| Command | Role |
+| Command | What it does |
 |---|---|
-| [analyze](Commands-analyze)   | Static AST analysis. Finds every rebuild scope (`State`, `ConsumerWidget`, builder callbacks) and extracts build-tree metrics as JSONL. |
-| [inject](Commands-inject)     | Rewrites target `State` classes to `extends SpmState<T>`, or reverts them. Modes: `inject` / `remove`. |
-| [run](Commands-run)           | Injects, launches the app, connects to the Dart VM Service, and collects profiler events as JSONL. |
-| [isolate](Commands-isolate)   | Transplants rebuild scopes into standalone, compilable widgets for isolated profiling. |
-| [validate](Commands-validate) | A static gate: verifies a mutation differs from its base only in widget-tree structure. |
+| [analyze](Commands-analyze) | Finds rebuild scopes and emits static build-tree metrics as JSONL. |
+| [inject](Commands-inject) | Changes matching `State` classes to use `SpmState`, or removes those changes. |
+| [run](Commands-run) | Injects, launches Flutter in profile mode, and collects profiler events. |
+| [isolate](Commands-isolate) | Extracts rebuild scopes into smaller Dart files for targeted profiling. |
+| [validate](Commands-validate) | Rejects widget mutations that change more than widget-tree structure. |
 
----
+## Choose a page
 
-## Start here
+- Follow [Getting Started](Getting-Started) for installation and a first run.
+- Use the command pages when you need flags, defaults, or operational details.
+- Read [Extracted Features](Extracted-Features) for the metrics emitted by `analyze`.
+- Read [Output Formats](Output-Formats) before consuming either JSONL stream.
+- See [Architecture](Architecture) for module boundaries and data flow.
+- See [Development](Development) and [Contributing](Contributing) before changing the code.
 
-- **[Getting Started](Getting-Started)** walks through requirements, installation, and a first
-  end-to-end run.
-- **[Architecture](Architecture)** covers the Clean Architecture layout, the features, error
-  handling, and dependencies.
-- **[Extracted Features](Extracted-Features)** defines every metric `analyze` records.
-- **[Output Formats](Output-Formats)** documents the JSONL schemas produced by `analyze` and `run`.
-- **[Development](Development)** lists the build, lint, and test commands, plus the repo's testing
-  conventions.
-- **[Contributing](Contributing)** covers the workflow, the PR checklist, and how to extend each
-  feature.
-
----
-
-## At a glance
+## Package facts
 
 | | |
 |---|---|
-| **Language** | Dart (SDK ≥ 3.9), Flutter ≥ 3.3 |
-| **Architecture** | Clean Architecture, with `data/` → `domain/` → `presentation/` per feature |
-| **Error handling** | `Either<Failure, T>` (`dartz`) throughout the data and domain layers |
-| **Output** | JSON Lines (JSONL), one record per line |
-| **Public API** | `package:spm/spm.dart` exports `SpmState` for instrumented Flutter code |
-| **CLI entry point** | `bin/spm.dart` → `lib/src/runner.dart` (`SpmRunner`) |
+| Language | Dart 3.9.2 or newer; Flutter 3.3 or newer |
+| Architecture | Feature modules with `data/`, `domain/`, and `presentation/` layers |
+| Error handling | `Either<Failure, T>` in data and domain layers |
+| Output | JSON Lines, one record per line |
+| Public API | `package:spm/spm.dart` |
+| CLI entry point | `bin/spm.dart` → `lib/src/runner.dart` |
