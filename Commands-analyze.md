@@ -42,9 +42,10 @@ Scanned 142 files (3 skipped with compile errors); found 47 rebuild scopes (Stat
 3. **Build-tree extraction.** `TreeExtractor` follows non-const custom widgets transitively,
    including the State build of custom `StatefulWidget` children and declarations in `part` files.
 4. **Metric collection.** `BuildMetricsVisitor` records widgets, helper references, iterations,
-   allocations, list strategy, and layout-dependent builders. Widget-returning helper bodies are
-   resolved transitively, and the AST complexity extension computes build and helper decision
-   points.
+   allocations, list strategy, and layout-dependent builders. Helper bodies are resolved
+   transitively, both those returning a `Widget` and those returning a collection of widgets.
+   Local functions are read at their call site, so widgets they build inside a loop are counted
+   per element. The AST complexity extension computes build and helper decision points.
 5. **Normalization and streaming.** Metrics are aggregated into an `AnalysisResultModel` and
    emitted as one JSONL row per discovered rebuild scope (filtered by `--scope-types`), followed
    internally by a summary event.

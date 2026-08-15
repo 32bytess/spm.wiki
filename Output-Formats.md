@@ -45,17 +45,17 @@ One JSON object is written for each rebuild scope: a `State` subclass, a
 | `scopeType` | string | Kind of rebuild scope: `State`, `ConsumerWidget`, or the builder widget name (`BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`, `Selector`, `Obx`, `GetX`, `GetBuilder`, `Observer`). |
 | `treeNonConstWidgetCount` | int | Non-const widget instantiations across reachable build bodies; excludes const boundaries and helper-body widgets. |
 | `treeMaxWidgetNestingDepth` | int | Maximum widget depth composed across reachable custom-widget build bodies. |
-| `treeListRenderingStrategy` | 0/1/2 | Worst list-rendering form across builds and helpers: 0 none, 1 lazy (`.builder`/`.separated`/`.custom`, slivers), 2 eager O(N) (concrete `children:` on a scroll list, or runtime-length `Column`/`Row`/`Wrap`/`Flex` children). *(Replaced the `buildUsesListViewBuilder` boolean on 2026-07-20.)* |
-| `rootBuildReturnsConstWidget` | 0/1 | Whether the root `State.build` directly returns a `const` widget. |
-| `treeConstWidgetCount` | int | Const widget boundaries across reachable build bodies; helper-body const widgets belong to `helperWidgetCount`. *(Named `constConstructorRatio` in JSONL produced before 2026-07-18.)* |
-| `helperReferenceCount` | int | Widget-returning helper reference sites in reachable build bodies: invocations, tear-offs, and explicit getters. |
+| `treeListRenderingStrategy` | 0/1/2 | Worst list-rendering form across builds and helpers: 0 none, 1 lazy (`.builder`/`.separated`/`.custom`/`.useDelegate`, or a list that is lazy by contract), 2 eager O(N) (concrete `children:` on a scroll list, a `SliverChildListDelegate`, or runtime-length `Column`/`Row`/`Wrap`/`Flex` children). Scroll lists are `ListView`, `GridView`, `ReorderableListView`, `PageView`, `ListWheelScrollView`. *(Replaced the `buildUsesListViewBuilder` boolean on 2026-07-20; widened beyond `ListView`/`GridView`/slivers on 2026-08-15.)* |
+| `rootBuildReturnsConstWidget` | 0/1 | Whether every top-level return of the root `State.build` is a `const` widget. *(Any one const return set it before 2026-08-15.)* |
+| `treeConstWidgetCount` | int | Const widget boundaries across reachable build bodies and helper bodies alike. *(Named `constConstructorRatio` in JSONL produced before 2026-07-18; helper-body const widgets went to `helperWidgetCount` before 2026-08-15.)* |
+| `helperReferenceCount` | int | Widget-returning helper reference sites in reachable build bodies: invocations, tear-offs, and explicit getters. Helpers returning `List<Widget>` count; SDK pass-throughs such as `toList` do not. |
 | `usesLayoutDependentBuilder` | 0/1 | Whether builds or helpers use `LayoutBuilder`, `CustomMultiChildLayout`, or `Flow`. |
 | `treeCyclomaticComplexity` | int | Complexity summed across reachable build bodies, plus helper-body decision points without extra helper base points. |
-| `treeIterationCount` | int | Loops, collection-`for` elements, and linear collection operations across build and helper bodies. |
+| `treeIterationCount` | int | Loops, collection-`for` elements, linear collection operations, and `List.generate` across build and helper bodies. |
 | `treeMaxIterationNestingDepth` | int | Maximum lexical iteration nesting within any analyzed build or helper body. |
-| `iterationWidgetCount` | int | Non-const widgets built in per-element scopes across builds and helpers: loops, collection-op callbacks, and lazy builders. |
+| `iterationWidgetCount` | int | Non-const widgets built in per-element scopes across builds and helpers: loops, collection-op callbacks, `List.generate`, and lazy builders. Includes widgets built by a local function called from inside such a scope. |
 | `valueObjectAllocCount` | int | All non-const, non-widget constructor allocations across build and helper bodies. |
-| `helperWidgetCount` | int | Widget instantiations in reachable helper bodies, including const widgets. |
+| `helperWidgetCount` | int | Non-const widget instantiations in reachable helper bodies; const ones are counted by `treeConstWidgetCount`. *(Included const widgets before 2026-08-15.)* |
 | `helperMaxWidgetNestingDepth` | int | Maximum widget nesting within any individual reachable helper body. |
 
 > `0/1` fields are Dart `bool`s serialized as `1`/`0` by `toJson`. See
