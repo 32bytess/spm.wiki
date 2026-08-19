@@ -38,7 +38,7 @@ Scanned 142 files (3 skipped with compile errors); found 47 rebuild scopes (Stat
    subclass and consumer widget (locating each one's `build` method), plus every builder callback
    passed inline to a state-management widget. Scopes nest: a `BlocBuilder` callback inside a
    `State.build()` produces its own row, and the enclosing `State` row still counts the widgets the
-   callback builds — a parent rebuild does re-run it.
+   callback builds, because a parent rebuild does re-run it.
 3. **Build-tree extraction.** `TreeExtractor` follows non-const custom widgets transitively,
    including the State build of custom `StatefulWidget` children and declarations in `part` files.
 4. **Metric collection.** `BuildMetricsVisitor` records widgets, helper references, iterations,
@@ -46,7 +46,11 @@ Scanned 142 files (3 skipped with compile errors); found 47 rebuild scopes (Stat
    transitively, both those returning a `Widget` and those returning a collection of widgets.
    Local functions are read at their call site, so widgets they build inside a loop are counted
    per element. The AST complexity extension computes build and helper decision points.
-5. **Normalization and streaming.** Metrics are aggregated into an `AnalysisResultModel` and
+5. **Closure recording.** Every library the extraction reads is recorded against the scope that
+   asked for it, cache hits included, and so is the verdict on whether it could be read. A library
+   that resolves while carrying an error-severity diagnostic counts as unreadable: its types come
+   back null, so its widgets classify as value objects. The row carries both lists.
+6. **Normalization and streaming.** Metrics are aggregated into an `AnalysisResultModel` and
    emitted as one JSONL row per discovered rebuild scope (filtered by `--scope-types`), followed
    internally by a summary event.
 
@@ -56,11 +60,21 @@ One JSON object is written per rebuild scope and tagged with its `scopeType`. [O
 Formats](Output-Formats) gives the field reference and an example record. [Extracted
 Features](Extracted-Features) defines each metric.
 
+Each row also names the files its metrics came from (`dependencyFiles`) and any that could not be
+read (`unresolvedDependencies`, summarized by `closureResolved`). The step-1 skip count in the
+summary is not the same guard: it covers the file being scanned, while a scope's metrics are read
+from a closure of files that reaches well beyond it. See [closure
+fields](Output-Formats#closure-fields).
+
 ## Working with the results
 
 Pass one or more feature directories when a whole-project result would be too broad. Use
 `--scope-types State` when the output will be used only for `SpmState` injection; `inject` can also
 accept a full manifest and skip the other scope kinds itself.
+
+Drop or flag rows whose `closureResolved` is `0` before using the metrics quantitatively. Such a row
+is short by however much its unreadable subtree would have contributed, and nothing else in the
+output reveals the shortfall.
 
 Because scopes can nest, summing every row in a file double-counts work shared by a parent scope and
 its nested builder callback. Filter or group by `scopeType` according to the question being asked.

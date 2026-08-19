@@ -2,7 +2,8 @@
 
 `analyze` records these build-tree features for each rebuild scope: a `State` subclass, a
 `ConsumerWidget` or `HookConsumerWidget`, or a supported state-management builder callback. The
-analyzer emits 18 fields. [Output Formats](Output-Formats) lists their JSON keys and wire types.
+analyzer emits 18 identity and metric fields, plus three that record which files those metrics were
+read from. [Output Formats](Output-Formats) lists their JSON keys and wire types.
 
 ## How the tree is traversed
 
@@ -12,7 +13,7 @@ traversal rules:
 
 1. **Root.** Analysis starts at the scope's body: the `build()` body of a `State` subclass or
    consumer widget, or the callback body of a builder-pattern widget. Scopes nest, and the metrics
-   overlap deliberately — a `BlocBuilder` callback inside a `State.build()` is counted in the
+   overlap deliberately: a `BlocBuilder` callback inside a `State.build()` is counted in the
    `State` row (a parent rebuild re-runs it) *and* gets a row of its own.
 2. **Custom child widgets.** Every *non-const* instantiation of a **custom widget class** (any
    class outside the Dart SDK and `package:flutter`) is followed: that class's own `build()` body
@@ -113,6 +114,26 @@ followed transitively through helper→helper chains, each body analyzed once.
 |---|---|---|
 | `helperWidgetCount` | `int` | Non-const widget instantiations inside all analyzed helper bodies. This is the same split `treeNonConstWidgetCount` applies to build bodies: const units in a helper go to `treeConstWidgetCount`, so the three counts never overlap. Custom widgets instantiated in a helper still contribute their own `build()` tree to the tree-scoped metrics. *(Const widgets were counted here too before 2026-08-15, which left const-ness inside a helper invisible in every feature.)* |
 | `helperMaxWidgetNestingDepth` | `int` | Maximum widget nesting depth reached inside any single helper body, measured from 0 at the helper body's root. Not composed with the depth of the call site in `build()`. |
+
+## Closure
+
+These three fields are not metrics. They describe the evidence the metrics were computed from, which
+the traversal rules above make necessary: a row aggregates helper bodies resolved across libraries
+and the `build()` of every custom child widget, so it is a function of a set of files rather than of
+the one that declares the scope.
+
+| Field | Type | Description |
+|---|---|---|
+| `dependencyFiles` | `List<String>` | Every file whose contents were read to produce the metrics, the declaring file included, root-relative and sorted. Files outside the analyzed project root (the SDK, the pub cache) are dropped. Use this rather than `filePath` when deciding whether a revision changed a scope: an edit to a child widget two files away moves the metrics with no change to `filePath`. |
+| `unresolvedDependencies` | `List<String>` | Closure entries the extraction could not read: a library that did not resolve, or one that resolved while carrying an error-severity diagnostic. Paths where one is known, library URIs otherwise. |
+| `closureResolved` | `bool` | `unresolvedDependencies.isEmpty`. |
+
+An unreadable dependency does not fail the row, it shortens it. A child that will not resolve
+contributes nothing and takes its whole subtree out of the totals; a child that resolves with errors
+has its types come back null, so its widgets are counted as value objects instead. The scanned and
+skipped counts in the `analyze` summary see neither, because that gate applies to the file being
+scanned, not to the files its metrics are read from. A row with `closureResolved` false is wrong by
+an unknown amount and should be excluded before the numbers are used.
 
 > `bool` features are serialized as `1`/`0` in the JSONL. See [Output Formats](Output-Formats) for
 > the wire format.

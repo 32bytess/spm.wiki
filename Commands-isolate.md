@@ -41,6 +41,8 @@ The `TransplantExtractor` converts a discovered scope into a new, self-contained
   constructors.
 - For a builder function, SPM extracts parameters such as `state` or `model` and converts
   them into fields on the new state.
+- `context` is never lifted, since `State` already supplies one. A source class that declares its
+  own `context` field is skipped for the same reason: copying it across shadows `State.context`.
 
 ### 3. Transitive dependency resolution
 
@@ -52,13 +54,54 @@ To keep the generated file compilable, SPM recursively crawls the code for every
   supplied by the benchmark harness.
 - Required `package:flutter` and `dart:` imports are collected automatically.
 
-### 4. Visual transformation (skeletonization)
+### 4. Captured bindings
+
+A scope also reads names it does not declare, and those do not travel with the transplanted source.
+Two kinds are lifted onto the generated `State`:
+
+- **Locals and parameters of the enclosing method.** A `BlocBuilder` callback sitting inside a
+  method can read that method's `bool onlyNKN`; the declaration stays behind when the callback moves.
+- **Members inherited from a package supertype.** `controller` on `GetView` from `package:get` is
+  the recurring case. The transplant never emits such a class, so the member becomes a field.
+
+Names declared inside the scope, members of the enclosing class, and top-level declarations are left
+alone: the first travel with the source and the other two are already handled by steps 2 and 3.
+
+Lifting a parameter to a field costs it type promotion, which Dart applies to locals but not to
+fields. Uses whose promoted type was narrower than the declared one are rewritten with an explicit
+cast, so `state.wallets` inside an `if (state is WalletLoaded)` becomes
+`(state as WalletLoaded).wallets`.
+
+### 5. Fixture seeding
+
+Lifted fields have no values, because the isolated scope is no longer called with arguments. SPM
+generates an `initState` that assigns each one from a conventionally named symbol you define
+alongside the file:
+
+| Lifted binding | Assignment generated |
+|---|---|
+| field `wallets` | `wallets = fixtureWallets;` |
+| field `_controller` | `_controller = fixtureController;` |
+| cross-file project global `application` | `application = applicationValue;` |
+
+Globals are assigned first, since a field initialiser may read one. A scope whose transplanted class
+already brought its own `initState` keeps it: overwriting a real one would discard setup the scope
+depends on, so its lifted fields must be seeded by hand.
+
+### 6. Visual transformation (skeletonization)
 
 Isolated widgets often lack the original project's assets. The `Skeletonizer`:
 
 - Identifies widgets like `Image.network`, `AssetImage`, or `SvgPicture`.
 - Replaces them with lightweight placeholders.
 - Keeps missing image files from preventing layout and rendering.
+
+### 7. Formatting
+
+After the files are written, SPM runs `dart format` over the output directory. The transplant
+concatenates fragments that keep their original indentation, so unformatted output differs between
+runs in layout as well as in code. Formatting is best-effort: a scope that produced unparseable Dart is still written out for
+inspection.
 
 ## Output structure
 
@@ -101,6 +144,8 @@ benchmark needs direct control of the values passed into one builder. The genera
 ## Limitations
 
 - Because SPM skips non-UI dependencies, code involving complex models or
-  services may need manual adjustment or mocking in the generated file.
+  services may need manual adjustment or mocking in the generated file. The `fixture…` and `…Value`
+  symbols named by the generated `initState` are yours to define; until they exist, the isolated
+  file does not compile.
 - The `Skeletonizer` handles images, but custom fonts or localized strings
   may still need manual setup if critical to the widget.

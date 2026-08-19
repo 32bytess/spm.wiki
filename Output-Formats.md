@@ -10,7 +10,8 @@ metric is calculated.
 One JSON object is written for each rebuild scope: a `State` subclass, a
 `ConsumerWidget`/`HookConsumerWidget`, or the builder callback of a state-management widget
 (`BlocBuilder`, `Consumer`, `Obx`, …). The `analyze` output contains exactly these
-18 fields (`AnalysisResultModel.toJson`):
+21 fields (`AnalysisResultModel.toJson`): 18 identity and metric fields, then three that describe
+which files the metrics were read from.
 
 ```json
 {
@@ -31,7 +32,13 @@ One JSON object is written for each rebuild scope: a `State` subclass, a
   "iterationWidgetCount": 3,
   "valueObjectAllocCount": 4,
   "helperWidgetCount": 3,
-  "helperMaxWidgetNestingDepth": 2
+  "helperMaxWidgetNestingDepth": 2,
+  "closureResolved": 1,
+  "dependencyFiles": [
+    "lib/screens/shopping_cart_screen.dart",
+    "lib/widgets/cart_line_item.dart"
+  ],
+  "unresolvedDependencies": []
 }
 ```
 
@@ -57,6 +64,9 @@ One JSON object is written for each rebuild scope: a `State` subclass, a
 | `valueObjectAllocCount` | int | All non-const, non-widget constructor allocations across build and helper bodies. |
 | `helperWidgetCount` | int | Non-const widget instantiations in reachable helper bodies; const ones are counted by `treeConstWidgetCount`. *(Included const widgets before 2026-08-15.)* |
 | `helperMaxWidgetNestingDepth` | int | Maximum widget nesting within any individual reachable helper body. |
+| `closureResolved` | 0/1 | Whether every file in `dependencyFiles` was read successfully. `0` when `unresolvedDependencies` is non-empty. *(Added in 0.4.0.)* |
+| `dependencyFiles` | string[] | Sorted, root-relative files whose contents produced the metrics, the declaring file included. *(Added in 0.4.0.)* |
+| `unresolvedDependencies` | string[] | Sorted closure entries that could not be read: unresolvable, or resolved while carrying an error-severity diagnostic. Paths where one is known, library URIs otherwise. *(Added in 0.4.0.)* |
 
 > `0/1` fields are Dart `bool`s serialized as `1`/`0` by `toJson`. See
 > [Extracted Features](Extracted-Features) for the precise definition of each metric.
@@ -82,15 +92,34 @@ files can be normalized with this map:
 | `helperMethodMaxNestingDepth` | `helperMaxWidgetNestingDepth` |
 
 `usesLayoutDependentBuilder`, `iterationWidgetCount`, `valueObjectAllocCount`, and the identity
-keys (`instanceId`, `filePath`, `stateClassName` — since renamed to `scopeName`) are unchanged. The legacy boolean
+keys (`instanceId`, `filePath`, `stateClassName`, since renamed to `scopeName`) are unchanged. The legacy boolean
 `buildUsesListViewBuilder` maps onto the none/lazy levels of the ordinal only; it cannot
 express eager (2).
+
+### Closure fields
+
+The 14 metrics on a row are not a function of `filePath`. `TreeExtractor` follows helper methods and
+getters across libraries and merges every custom child widget's `build()` into the totals, so an
+edit two files away moves the numbers while the scope's own file stays untouched. `dependencyFiles`
+names those files, which is what a history-mining query needs: selecting revisions by "touched the
+declaring file" misses real changes, and misses them hardest where child trees are deepest.
+
+`unresolvedDependencies` covers the other direction. A closure file that will not resolve makes a
+row wrong rather than absent: an unreadable child contributes nothing and its whole subtree
+disappears from the totals, while a child that resolves *with* error-severity diagnostics has its
+types come back null and its widgets counted as value objects. The scanned/skipped counts in the
+`analyze` summary do not catch either case, because that gate guards only the file being scanned.
+Treat a row with a non-empty `unresolvedDependencies` as incomplete by an unknown amount, and do not
+compare it against another revision: the difference measures resolution state, not a code change.
+
+Both lists are filtered to the analyzed project root. The closure reaches into the SDK and the pub
+cache, and neither is editable by a commit in the analyzed repository.
 
 ### Rebuild-scope rows
 
 `analyze` emits one row per rebuild scope, so a file can contribute several overlapping rows: a
 `State` row counts the widgets built inside a nested `BlocBuilder` callback *and* the callback gets
-its own row. That is deliberate — a parent rebuild re-runs the callback, while the callback row
+its own row. That is deliberate: a parent rebuild re-runs the callback, while the callback row
 measures the path its package can rebuild on its own.
 
 Use `--scope-types` to narrow the output (`--scope-types=State` reproduces the pre-rebuild-scope
