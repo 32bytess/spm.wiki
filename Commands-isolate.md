@@ -60,7 +60,69 @@ To keep the generated file compilable, SPM recursively crawls the code for every
 - Third-party packages are never imported back into the isolated file; their symbols get the same
   stand-in treatment. A stand-in mirrors whether the original was a widget, so a third-party widget
   still reads as one and a value object still reads as a value object.
-- Required `package:flutter` and `dart:` imports are collected automatically.
+- A stand-in carries every member of a type that declares 40 members or fewer, and only the members
+  the scope reaches for anything larger. Members are recorded against the type the code names, not
+  the type that declares them, so a member inherited from a Flutter base class such as
+  `ChangeNotifier` lands on the stand-in that needs it.
+
+### 3a. Imports
+
+Only `dart:` libraries and `package:flutter/` itself are imported. The trailing slash is the whole
+test: a pub package named `flutter_bloc` or `flutter_scale_kit` is third-party and gets stand-ins,
+not an import, because the isolated file has to resolve against a package that depends on `flutter`
+and nothing else.
+
+An import keeps what the source wrote it with:
+
+| Source directive | Isolated file |
+|---|---|
+| `import 'dart:math' as math;` | `import 'dart:math' as math;` |
+| `import 'dart:convert' show jsonEncode;` | `import 'dart:convert' show jsonEncode;` |
+| `import 'package:flutter_bloc/flutter_bloc.dart';` | not imported; `BlocBuilder` becomes a stand-in |
+| `import 'dart:convert' deferred as c;` | `import 'dart:convert' as c;` |
+
+The prefix matters because the transplanted body is copied verbatim: a scope that writes `math.pi`
+only resolves if `as math` comes with it. Prefixes are collected from every file a transplant copied
+code from, not only the file the scope was found in. `deferred` is dropped, since the generated
+`build` never calls `loadLibrary()`.
+
+### 3b. References that resolve to nothing
+
+Some references have no element to work from at all. Two situations produce them:
+
+- **An extension defined in a package the isolated file may not import.** `context.read<T>()`,
+  `context.watch<T>()` and `context.select<T, R>()` are declared by provider or flutter_bloc, and
+  `10.sp` by a sizing package. The member is real, but its definition is behind an import the gate
+  refuses.
+- **A source project whose dependencies were never installed.** If `pub get` cannot run, the
+  analyzer resolves nothing outside the project, so every third-party name in it is unresolved.
+
+SPM rebuilds a stand-in for these from the call sites themselves:
+
+```dart
+extension _SpmBuildContextShim on BuildContext {
+  dynamic read<T0>() => throw UnimplementedError();
+}
+
+extension _SpmNumShim on num {
+  dynamic get sp => throw UnimplementedError();
+}
+
+class MissingCard extends StatelessWidget {
+  const MissingCard({dynamic title, dynamic count});
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+late dynamic missingGlobal;
+```
+
+Everything reconstructed this way is typed `dynamic`, because syntax is all there was to read. The
+exception is widget-ness: an unresolved constructor call in a widget position, such as the value of
+a `child:` argument, is stood in for by a widget, so `analyze` still counts the allocation as one.
+
+A project in the second situation is reported rather than passed over. Every mapping row produced
+from it carries `sourceDependenciesResolved: false`, and the run logs the directory.
 
 ### 4. Captured bindings
 
@@ -123,10 +185,39 @@ concatenates fragments that keep their original indentation, so unformatted outp
 runs in layout as well as in code. Formatting is best-effort: a scope that produced unparseable Dart is still written out for
 inspection.
 
+### 8. Verification
+
+SPM then analyses the files it wrote, in the same process and through the same analyzer the
+extraction used. This is not optional, because the number that matters is not how many scopes were
+written but how many of them `analyze` can read: `analyze` skips any file carrying an
+error-severity diagnostic, so a scope that was written and does not analyse contributes nothing.
+
+The run prints the result:
+
+```text
+[spm]: Successfully isolated 15 scopes into ./isolation-output
+[spm]: 15 of 15 analyse clean (0 errors in total).
+```
+
+To make the isolated files resolvable where they now sit, the output directory gets a `pubspec.yaml`
+and a `.dart_tool/package_config.json` copied from the source project with its package roots made
+absolute. Both are left alone if they already exist.
+
+The only edit this step makes is removing an import nothing uses. An undefined name is reported and
+never invented here: a stand-in has to be built where its widget-ness is known, which is steps 3
+and 3b, not after the fact.
+
+If no package config can be found for the source project, nothing is analysed and every row reports
+`verified: false`. A run that cannot resolve `package:flutter` would call every import broken, and
+an honest gap is better than a fabricated verdict.
+
 ## Output structure
 
 ```text
 output/
+├── .dart_tool/
+│   └── package_config.json   # copied from the source project, for verification
+├── pubspec.yaml              # so the isolated files resolve where they sit
 ├── State/
 │   ├── login_form_state.dart
 │   └── product_list_state.dart
@@ -144,7 +235,10 @@ Links each isolated file back to its original source. One JSON object per line:
   "originalPath": "/abs/path/to/project/lib/ui/login_form.dart",
   "nodeType": "State",
   "isolatedPath": "/abs/path/to/output/State/login_form_state.dart",
-  "name": "LoginFormState"
+  "name": "LoginFormState",
+  "verified": true,
+  "errorCount": 0,
+  "warningCount": 0
 }
 ```
 
@@ -154,6 +248,13 @@ Links each isolated file back to its original source. One JSON object per line:
 | `nodeType` | Scope kind, which is also the output subdirectory name, such as `State`, `BlocBuilder`, or `Consumer`. |
 | `isolatedPath` | Absolute path of the generated standalone file. |
 | `name` | Name of the extracted class or builder-owning widget. |
+| `verified` | Whether the file was analysed after being written. `false` means the run had no package config to resolve `package:flutter` with, not that the file failed. |
+| `errorCount` | Error-severity diagnostics in the isolated file. Present only when `verified` is true. A row with anything other than `0` here is a row `analyze` will skip. |
+| `warningCount` | Warning-severity diagnostics. Present only when `verified` is true. |
+| `topCodes` | The most frequent error codes in the file, most frequent first, at most five. Omitted when there are none. |
+| `unresolvedImports` | URIs the file imports that do not exist. Omitted when there are none. |
+| `unresolvedNames` | Names the file uses that nothing declares. Omitted when there are none. |
+| `sourceDependenciesResolved` | Present and `false` only when the source project's dependencies could not be resolved, so every third-party reference in it was rebuilt from syntax. |
 
 ## When isolation fits
 
@@ -172,3 +273,8 @@ benchmark needs direct control of the values passed into one builder. The genera
   Repo-local widgets are unaffected, since those are extracted whole.
 - The `Skeletonizer` handles images, but custom fonts or localized strings
   may still need manual setup if critical to the widget.
+- A scope taken from a project whose dependencies do not resolve is reconstructed from syntax alone.
+  Types that would have been mirrored from the real element become `dynamic`, and a stand-in that
+  cannot be told apart from a widget by its position in the source is not treated as one. Rows from
+  such a project carry `sourceDependenciesResolved: false`; run `pub get` in the source project and
+  isolate again for comparable metrics.
