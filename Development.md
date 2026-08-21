@@ -38,7 +38,7 @@ dart test --name "extracts await-related features"    # Run tests matching a nam
 
 ## Conventions recap
 
-- Use the type aliases in `src/core/types.dart` (`Result<T>`, `AsyncResult<T>`, `JsonRecord`, …);
+- Use the type aliases in `src/core/types.dart` (`Result<T>`, `AsyncResult<T>`, `JsonRecord`);
   never spell out the full types inline.
 - Return `Either<Failure, T>` in data/domain layers; throw only at the outermost CLI boundary.
 - Log through `SpmLogger`, never `print`.

@@ -16,7 +16,7 @@ Two analyzer layers are involved:
 | Layer | What it is | Which checks use it |
 |---|---|---|
 | Resolved element model | Semantic model from resolution: canonical library URIs, resolved types, compiler diagnostics | Check 1 (imports), Check 5 (compile) |
-| Syntax tree (AST nodes) | The parsed tree: `ClassDeclaration`, `InstanceCreationExpression`, `AwaitExpression`, … | Checks 2, 3, 6, 7, and State-class location |
+| Syntax tree (AST nodes) | The parsed tree, such as `ClassDeclaration`, `InstanceCreationExpression`, and `AwaitExpression` | Checks 2, 3, 6, 7, and State-class location |
 
 ## Resolution: one context, two units
 
@@ -116,7 +116,7 @@ unused *new* import is check 1's responsibility.
 
 Anything that makes a `buildSpan` measurement non-deterministic or timing-dependent is banned,
 matched on real AST nodes: `AwaitExpression`, any `async` function body, banned `NamedType`s
-(`Future`, `Stream`, `Timer`, `Random`, `Animation*`, `Ticker*`, `HttpClient`, …) in every
+(`Future`, `Stream`, `Timer`, `Random`, `Animation*`, `Ticker*`, and `HttpClient`) in every
 syntactic position, `DateTime.now()`, and imports starting with `dart:io`/`dart:async`/
 `dart:isolate`/`package:http/`/`package:dio/`. `DateTime.now()` is caught two ways
 (`visitInstanceCreationExpression` and a `visitMethodInvocation` fallback for partially-resolved

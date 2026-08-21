@@ -42,7 +42,7 @@ These conventions are enforced in review and described further in [Architecture]
 [Development](Development):
 
 - **Type aliases.** Use the aliases in `src/core/types.dart` (`Result<T>`, `AsyncResult<T>`,
-  `AsyncVoidResult`, `AsyncVoid`, `JsonRecord`, …); never spell the full types out inline.
+  `AsyncVoidResult`, `AsyncVoid`, and `JsonRecord`); never spell the full types out inline.
 - **Error handling.** Return `Either<Failure, T>` (`Left` is the error case) throughout the data and
   domain layers. Only throw at the outermost CLI boundary. Data sources may throw; the repository
   layer maps those exceptions to a typed `Failure`.

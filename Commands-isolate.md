@@ -49,9 +49,17 @@ The `TransplantExtractor` converts a discovered scope into a new, self-contained
 To keep the generated file compilable, SPM recursively crawls the code for every referenced symbol:
 
 - Methods, fields, and getters used within the same class or file move into the generated file.
-- A custom widget, enum, or painter from another file is extracted along with its own dependencies.
-- Business logic, models, and services are left out; the generated target may need mocks or values
-  supplied by the benchmark harness.
+- A custom widget, enum, or painter from another file is extracted along with its own dependencies,
+  including the base class it extends. A widget whose supertype went missing would stop reading as a
+  widget, which changes what `analyze` counts rather than merely failing to compile.
+- A class that is not a widget but hands one out, such as a theme helper with a
+  `Widget buildDivider()`, is also extracted whole. Its body is part of the tree the scope builds.
+- Business logic, models, services and constants are not copied. They are replaced by a
+  declaration-only stand-in: the name, the members the scope actually reaches, and nothing else.
+  Bodies become `throw UnimplementedError()` and constants become `null`.
+- Third-party packages are never imported back into the isolated file; their symbols get the same
+  stand-in treatment. A stand-in mirrors whether the original was a widget, so a third-party widget
+  still reads as one and a value object still reads as a value object.
 - Required `package:flutter` and `dart:` imports are collected automatically.
 
 ### 4. Captured bindings
@@ -75,8 +83,7 @@ cast, so `state.wallets` inside an `if (state is WalletLoaded)` becomes
 ### 5. Fixture seeding
 
 Lifted fields have no values, because the isolated scope is no longer called with arguments. SPM
-generates an `initState` that assigns each one from a conventionally named symbol you define
-alongside the file:
+generates an `initState` that assigns each one from a conventionally named symbol:
 
 | Lifted binding | Assignment generated |
 |---|---|
@@ -86,7 +93,20 @@ alongside the file:
 
 Globals are assigned first, since a field initialiser may read one. A scope whose transplanted class
 already brought its own `initState` keeps it: overwriting a real one would discard setup the scope
-depends on, so its lifted fields must be seeded by hand.
+depends on, so its lifted fields must be assigned by hand. The symbols below are still declared;
+only the assignments are missing.
+
+Each of those symbols is declared at the bottom of the same file, as a `late` variable with no
+value:
+
+```dart
+late WalletState fixtureWallets;
+```
+
+Assign one before the widget builds and it behaves as the original did. Leave it and reading it
+throws, which is deliberate: a fabricated default would be measured as though it were the value
+that was really there. Declaring them keeps the file analyzable, because `spm analyze` skips any
+file carrying an error-severity diagnostic, and an undefined name is one.
 
 ### 6. Visual transformation (skeletonization)
 
@@ -131,7 +151,7 @@ Links each isolated file back to its original source. One JSON object per line:
 | Field | Description |
 |---|---|
 | `originalPath` | Absolute path of the source file the scope was extracted from. |
-| `nodeType` | Scope kind, which is also the output subdirectory name (`State`, `BlocBuilder`, `Consumer`, …). |
+| `nodeType` | Scope kind, which is also the output subdirectory name, such as `State`, `BlocBuilder`, or `Consumer`. |
 | `isolatedPath` | Absolute path of the generated standalone file. |
 | `name` | Name of the extracted class or builder-owning widget. |
 
@@ -143,9 +163,12 @@ benchmark needs direct control of the values passed into one builder. The genera
 
 ## Limitations
 
-- Because SPM skips non-UI dependencies, code involving complex models or
-  services may need manual adjustment or mocking in the generated file. The `fixture…` and `…Value`
-  symbols named by the generated `initState` are yours to define; until they exist, the isolated
-  file does not compile.
+- The stand-ins that replace non-UI and third-party dependencies resolve, but they do not run: every
+  body throws and every constant is `null`. An isolated file is meant to be *analyzed* as it stands;
+  running one means assigning the `fixture…` and `…Value` seeds and replacing whichever stand-ins
+  the scope actually calls into.
+- A stand-in for a third-party **widget** has an empty `build`. Its own subtree is not part of the
+  isolated file, so `analyze` reports a smaller tree there than it would against the full project.
+  Repo-local widgets are unaffected, since those are extracted whole.
 - The `Skeletonizer` handles images, but custom fonts or localized strings
   may still need manual setup if critical to the widget.

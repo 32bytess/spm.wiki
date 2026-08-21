@@ -9,7 +9,7 @@ metric is calculated.
 
 One JSON object is written for each rebuild scope: a `State` subclass, a
 `ConsumerWidget`/`HookConsumerWidget`, or the builder callback of a state-management widget
-(`BlocBuilder`, `Consumer`, `Obx`, …). The `analyze` output contains exactly these
+(`BlocBuilder`, `Consumer`, `Obx`). The `analyze` output contains exactly these
 21 fields (`AnalysisResultModel.toJson`): 18 identity and metric fields, then three that describe
 which files the metrics were read from.
 
