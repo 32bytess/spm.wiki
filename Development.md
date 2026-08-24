@@ -19,6 +19,10 @@ dart test --name "extracts await-related features"    # Run tests matching a nam
   Prefer it over re-wiring the analysis pipeline in each test.
 - **`test/features/isolation/`** holds tests for the isolation pipeline. Fixtures in
   `test/fixtures/isolation/` cover builder patterns, external deps, and runnable targets.
+  `test/fixtures/isolation_third_party/ui_kit/` is a small package that sits outside the project on
+  purpose, so the third-party gate actually fires; the suites that use it build a throwaway project
+  at run time through `test/features/isolation/utils/temp_project.dart`, because a checked-in file
+  importing `package:ui_kit` resolves for nobody and reads as an undeclared dependency.
 - **`test/features/validation/`** holds tests for the validate gate. Fixtures in
   `test/fixtures/validation/<case>/{base.dart, mutation.dart}`, where each case proves one expected
   violation code. Run with `dart test test/features/validation/`.

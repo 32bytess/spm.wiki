@@ -17,7 +17,13 @@ traversal rules:
    `State` row (a parent rebuild re-runs it) *and* gets a row of its own.
 2. **Custom child widgets.** Every *non-const* instantiation of a **custom widget class** (any
    class outside the Dart SDK and `package:flutter`) is followed: that class's own `build()` body
-   is resolved and analyzed too, breadth-first, transitively through grandchildren. A custom
+   is resolved and analyzed too, breadth-first, transitively through grandchildren. A widget from a
+   package counts as custom and is followed like any other; before 0.7.0 it was queued and then
+   dropped, because its file sits outside the analyzed roots. The framework itself is never
+   followed, and that is a correctness decision rather than a cost one: the traversal counts every
+   branch of a build body rather than the branch that ran, so walking `_ScaffoldState.build` would
+   make a `Scaffold` carrying only a `body:` count identically to one carrying everything a
+   `Scaffold` can ever show. A custom
    `StatefulWidget` child has no `build()` of its own, so its state class's `build()` is what
    reruns on rebuild, so the traversal resolves the State class (from the `createState()` body,
    falling back to the library's `extends State<Widget>` declaration) and analyzes that instead.
@@ -60,9 +66,27 @@ traversal rules:
 7. **Broken files.** A file with compile errors is skipped entirely (and reported in the summary):
    its unresolved types would silently classify every widget as a value object and emit a
    near-zero garbage row.
+8. **Interaction callbacks.** A closure a rebuild cannot run is not rebuild cost, so it is not
+   entered: its widgets, allocations, iterations, helper references and decision points all stay
+   out, and a custom widget built inside it does not seed rule 2. Three shapes qualify: the value
+   of a named argument whose label is `on` followed by a capital (`onPressed`, `onTap`,
+   `onChanged`, `onLongPress` and the rest of the family), the value of `validator`, `onError`,
+   `onDone`, `onCancel` or `confirmDismiss`, and an argument to `then`, `catchError`,
+   `whenComplete`, `addListener`, `addPostFrameCallback`, `scheduleMicrotask`, `Future.delayed` or
+   `Timer`. A tear-off in one of those slots (`onPressed: _submit`) is treated the same way, and a
+   local function reachable only from such a slot is dropped rather than read at the end of the
+   traversal by rule 4. Everything else is entered as before: `builder`, `itemBuilder`,
+   `separatorBuilder`, the builder callbacks of the state-management widgets (positional ones such
+   as `Obx` included), and any expression in a handler slot that is not itself a closure, since
+   `onTap: enabled ? _a : _b` is evaluated while the tree is built. The rule bites hardest through
+   rule 2: an `onPressed` that pushes a `MaterialPageRoute` used to merge a whole other screen's
+   build tree into this scope, a rebuild charged for a page it never renders. *(Callbacks were
+   entered up to 0.6.0, so every feature below was larger there by whatever the handlers held, and
+   rows from those versions cannot be pooled with these.)* `isolate` prunes the same slots out of
+   the file it writes, so the two sides describe one rebuild.
 
 "Across the build tree" below always means: the root `build()` **plus** every custom child widget's
-`build()` reached by rule 2.
+`build()` reached by rule 2, and never the callback bodies rule 8 excludes.
 
 ## Identity
 
@@ -96,7 +120,7 @@ bodies**); a match anywhere counts.
 
 | Feature | Type | Description |
 |---|---|---|
-| `treeCyclomaticComplexity` | `int` | Cyclomatic complexity **summed** over every build body in the tree (root + custom children), **plus the decision points of every analyzed helper body** (each helper contributes its complexity − 1, so the shared +1 base is not re-added per helper). Each build body starts at 1 and gains +1 per `if` (statement or collection-`if` element), `for` (statement or collection-`for` element, `for-in` included), `while`, `do`, `switch` case (statement cases and switch-expression cases; statement `default` excluded), `catch`, `&&`, `\|\|`, `??`, and ternary `?:`. Because it is a sum, a tree of *n* build methods has a floor of *n*. |
+| `treeCyclomaticComplexity` | `int` | Cyclomatic complexity **summed** over every build body in the tree (root + custom children), **plus the decision points of every analyzed helper body** (each helper contributes its complexity − 1, so the shared +1 base is not re-added per helper). Each build body starts at 1 and gains +1 per `if` (statement or collection-`if` element), `for` (statement or collection-`for` element, `for-in` included), `while`, `do`, `switch` case (statement cases and switch-expression cases; statement `default` excluded), `catch`, `&&`, `\|\|`, `??`, and ternary `?:`. Because it is a sum, a tree of *n* build methods has a floor of *n*. Decision points inside an interaction callback do not count (rule 8): an `if` in an `onPressed` is not logic the build cycle runs. |
 | `treeIterationCount` | `int` | Number of iteration constructs across all build bodies **and helper bodies**: `for` / `while` / `do` statements, collection-`for` elements inside literals, calls to linear collection ops (`forEach`, `map`, `where`, `any`, `every`, `reduce`, `fold`, `expand`, `generate`, `sort`, `firstWhere`, `lastWhere`, `singleWhere`), and the `List.generate` / `Iterable.generate` constructors. Each op in a chain like `.where(…).map(…)` counts individually. *(`List.generate` is a constructor, not a method call, and went uncounted before 2026-08-15.)* |
 | `treeMaxIterationNestingDepth` | `int` | Maximum **lexical** nesting depth of those iteration constructs within any single analyzed body, covering build bodies *and* helper bodies. Chained collection ops count as sequential, not nested (only the callback argument runs per element). Nesting is not composed across classes: a child widget created inside a parent's loop does not nest the child's own loops. |
 | `helperReferenceCount` | `int` | Number of **reference sites** of widget-returning helpers inside build bodies (root + custom children): direct invocations, method tear-offs, and explicit getter reads (rule 3 above), whether the helper returns one widget or a collection of them. Reference sites, not distinct methods: calling `_buildRow()` three times counts 3. Not counted: references made from inside helper bodies, linear collection ops that happen to yield a `Widget` (e.g. `firstWhere` on a `List<Widget>`, which is an iteration, see `treeIterationCount`), SDK collection methods that pass widgets through without building any (`toList`, `cast`, `followedBy`), any member named `build` (e.g. `super.build(context)` from the keep-alive mixin), plain widget fields (synthetic getters), and invocations of function-typed variables or closures. That last case includes a function held in a field, so a callback assigned in a constructor initializer and invoked as `widget.leading(item)` stays out of reach. |
@@ -127,13 +151,16 @@ the one that declares the scope.
 | `dependencyFiles` | `List<String>` | Every file whose contents were read to produce the metrics, the declaring file included, root-relative and sorted. Files outside the analyzed project root (the SDK, the pub cache) are dropped. Use this rather than `filePath` when deciding whether a revision changed a scope: an edit to a child widget two files away moves the metrics with no change to `filePath`. |
 | `unresolvedDependencies` | `List<String>` | Closure entries the extraction could not read: a library that did not resolve, or one that resolved while carrying an error-severity diagnostic. Paths where one is known, library URIs otherwise. |
 | `closureResolved` | `bool` | `unresolvedDependencies.isEmpty`. |
+| `packageVersions` | `Map<String, String>` | The resolved version of every package the closure entered. Package source contributes to the metrics, so this is what makes the pin to one `package_config.json` auditable. |
+| `walkedWidgetClasses` | `List<String>` | The non-SDK classes whose build bodies were walked, as `libraryUri#Name`. Meant to be diffed against `carriedUiDeclarations` on the matching `isolate` row. |
 
 An unreadable dependency does not fail the row, it shortens it. A child that will not resolve
-contributes nothing and takes its whole subtree out of the totals; a child that resolves with errors
-has its types come back null, so its widgets are counted as value objects instead. The scanned and
-skipped counts in the `analyze` summary see neither, because that gate applies to the file being
-scanned, not to the files its metrics are read from. A row with `closureResolved` false is wrong by
-an unknown amount and should be excluded before the numbers are used.
+contributes nothing and takes its whole subtree out of the totals, and a child that resolves while
+carrying an error is refused for the opposite reason: its types come back null, so reading it would
+count its widgets as value objects and make the row wrong rather than short. The scanned and skipped
+counts in the `analyze` summary see neither, because that gate applies to the file being scanned,
+not to the files its metrics are read from. A row with `closureResolved` false is wrong by an
+unknown amount and should be excluded before the numbers are used.
 
 > `bool` features are serialized as `1`/`0` in the JSONL. See [Output Formats](Output-Formats) for
 > the wire format.

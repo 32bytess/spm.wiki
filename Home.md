@@ -24,6 +24,7 @@ flowchart LR
     results -. "run injects and launches in one step" .-> run
 
     isolate([isolate]) --> widgets[standalone widgets]
+    widgets --> map[diagnostics in map.jsonl]
     validate([validate]) --> gate[structural mutation gate]
 ```
 

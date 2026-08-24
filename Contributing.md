@@ -7,7 +7,7 @@ layer boundaries.
 ## Getting set up
 
 ```bash
-git clone https://github.com/albertoodev/spm.git
+git clone https://github.com/32bytess/spm.git
 cd spm
 dart pub get
 dart analyze     # must be clean

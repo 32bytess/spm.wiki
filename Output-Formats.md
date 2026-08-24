@@ -46,7 +46,7 @@ which files the metrics were read from.
 
 | Field | Type | Description |
 |---|---|---|
-| `instanceId` | string | ID for this scope: hash of the root-relative path plus the scope name (and, for non-`State` scopes, its type and occurrence index). Used to join with runtime profiler data. It is not unique across transplanted targets that share one file/class, so the benchmark pipeline keys by `sample_id` instead. |
+| `instanceId` | string | ID for this scope: hash of the root-relative path plus the scope name (and, for non-`State` scopes, its type and occurrence index). Used to join with runtime profiler data. It is not unique across transplanted targets that share one file and class, so a consumer that isolates several scopes out of one class needs a key of its own. |
 | `filePath` | string | Source path relative to the analyzed project root. |
 | `scopeName` | string | Class name of the scope, or `<Widget>_builder` for a builder callback (e.g. `BlocBuilder_builder`). *(Named `stateClassName` before rebuild-scope support.)* |
 | `scopeType` | string | Kind of rebuild scope: `State`, `ConsumerWidget`, or the builder widget name (`BlocBuilder`, `BlocSelector`, `BlocConsumer`, `Consumer`, `Selector`, `Obx`, `GetX`, `GetBuilder`, `Observer`). |
@@ -67,6 +67,8 @@ which files the metrics were read from.
 | `closureResolved` | 0/1 | Whether every file in `dependencyFiles` was read successfully. `0` when `unresolvedDependencies` is non-empty. *(Added in 0.4.0.)* |
 | `dependencyFiles` | string[] | Sorted, root-relative files whose contents produced the metrics, the declaring file included. *(Added in 0.4.0.)* |
 | `unresolvedDependencies` | string[] | Sorted closure entries that could not be read: unresolvable, or resolved while carrying an error-severity diagnostic. Paths where one is known, library URIs otherwise. *(Added in 0.4.0.)* |
+| `packageVersions` | object | Resolved version of every package the closure entered, keyed by package name, read from the `name-version` segment of its pub-cache path. A package with no version in its path contributes nothing, which is what a path or git dependency looks like. *(Added in 0.7.0.)* |
+| `walkedWidgetClasses` | string[] | Sorted `libraryUri#Name` of every non-SDK class whose build body was walked. Diff it against `carriedUiDeclarations` on the matching `isolate` row: for every declaration walked here, the transplant has to carry the source, or the two rows describe different trees. *(Added in 0.7.0.)* |
 
 > `0/1` fields are Dart `bool`s serialized as `1`/`0` by `toJson`. See
 > [Extracted Features](Extracted-Features) for the precise definition of each metric.
@@ -96,13 +98,31 @@ keys (`instanceId`, `filePath`, `stateClassName`, since renamed to `scopeName`) 
 `buildUsesListViewBuilder` maps onto the none/lazy levels of the ordinal only; it cannot
 express eager (2).
 
+### Package source in the closure
+
+From 0.7.0 the closure reaches into packages. A widget from a state-management or design-system
+package is followed the way a repo-local one is, so its subtree is counted in place rather than
+dropped. Two consequences belong on the row rather than in a reader's head:
+
+- A package file does not appear in `dependencyFiles`. Its absolute path names a pub cache on one
+  machine, and a row carrying it could not be compared with one produced anywhere else.
+  `packageVersions` is what the row keeps instead.
+- A package version is now an input to the metrics. Analyse the same project against one resolved
+  `package_config.json` (`analyze --package-config`), or two runs whose `pubspec.lock` moved between
+  them differ with no source edit to explain it.
+
+`dart:` and `package:flutter/` are still never walked. See
+[analyze](Commands-analyze#working-with-the-results) for why that boundary is a correctness
+decision.
+
 ### Closure fields
 
 The 14 metrics on a row are not a function of `filePath`. `TreeExtractor` follows helper methods and
 getters across libraries and merges every custom child widget's `build()` into the totals, so an
 edit two files away moves the numbers while the scope's own file stays untouched. `dependencyFiles`
-names those files, which is what a history-mining query needs: selecting revisions by "touched the
-declaring file" misses real changes, and misses them hardest where child trees are deepest.
+names those files, which is what a query over a project's history needs: selecting commits by
+"touched the declaring file" misses real changes, and misses them hardest where child trees are
+deepest.
 
 `unresolvedDependencies` covers the other direction. A closure file that will not resolve makes a
 row wrong rather than absent: an unreadable child contributes nothing and its whole subtree
@@ -110,10 +130,10 @@ disappears from the totals, while a child that resolves *with* error-severity di
 types come back null and its widgets counted as value objects. The scanned/skipped counts in the
 `analyze` summary do not catch either case, because that gate guards only the file being scanned.
 Treat a row with a non-empty `unresolvedDependencies` as incomplete by an unknown amount, and do not
-compare it against another revision: the difference measures resolution state, not a code change.
+compare it against another run: the difference measures resolution state, not a code change.
 
 Both lists are filtered to the analyzed project root. The closure reaches into the SDK and the pub
-cache, and neither is editable by a commit in the analyzed repository.
+cache, and neither is part of the source under analysis.
 
 ### Rebuild-scope rows
 
