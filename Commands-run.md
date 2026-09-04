@@ -46,7 +46,9 @@ The forwarded Flutter command is assembled as `<subcommand> --profile <extra-arg
 
 1. SPM runs `flutter analyze` (on `lib`), injects the profiler code, then launches
    `flutter <subcommand> --profile [extra-args]` in the repo directory.
-2. It scans stdout for the Dart VM Service URI (e.g. `http://127.0.0.1:8181/…`).
+2. It scans both stdout and stderr for the Dart VM Service URI (e.g.
+   `http://127.0.0.1:8181/`). Flutter prints that line to either stream depending on the device
+   and the subcommand, so watching one of them is not enough.
 3. It connects over WebSocket and subscribes to the `ext.spm.profiler` extension stream.
 4. Each profiler event emitted by `SpmProfiler` in the running app is written as a JSONL record.
 5. On app exit, SPM reports the total event count, reverts the injection (unless `--no-inject`),

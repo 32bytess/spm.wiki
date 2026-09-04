@@ -85,6 +85,13 @@ Scope detection is shared: the kind lists live in `AppConstants` (`builderScopeW
 `analysis/data/data_sources/extensions/state_class_detector.dart`. Both `isolate`
 (`RebuildScopeVisitor`) and `analyze` (`RebuildScopeAnalysisVisitor`) read from them.
 
+Read the constant rather than restating the names beside it. The transplant carried a five-name
+literal next to the nine-name set until 0.7.1, so `Obx`, `GetX`, `GetBuilder` and `Observer` were
+scopes everywhere except the one walk that inferred a builder callback's parameter type. A literal
+list compiles and passes the suite; nothing fails until a project uses the kind that was left out.
+Where a per-kind convention genuinely differs, such as which type argument a builder puts its state
+in, keep the cascade and say in a comment why it is not a membership test.
+
 1. Add a realistic fixture under `test/fixtures/isolation/` and, if the new kind should be
    measured, one under `test/fixtures/analysis/rebuild_scopes/`.
 2. Add the pattern to the shared constants/predicates rather than to one visitor.

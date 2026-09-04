@@ -24,6 +24,10 @@ spm isolate -o ./isolation-output -j map.jsonl /path/to/project
 | `--verbose` | `-v` | Enable verbose logging of the isolation process. |
 | `<dir> [dir…]` | | One or more directories to scan for rebuild scopes. |
 
+A directory that does not exist is a usage error, as it is for [analyze](Commands-analyze). Earlier
+versions took the path, found no Dart under it and wrote an empty output directory, so a mistyped
+project path was indistinguishable from a project holding no rebuild scopes.
+
 ## How it works
 
 Isolation combines static analysis with source transformation.
@@ -112,6 +116,12 @@ To keep the generated file compilable, SPM recursively crawls the code for every
   and cannot be read or run as the scope it came from. Everything else a package declares, meaning
   value objects, controllers and services, still gets a stand-in that mirrors whether the original
   was a widget.
+- The row names the packages it took source from. `inlinedThirdPartyDeclarations` counts the
+  declarations and `inlinedThirdPartyPackages` maps each package to the version resolved for it, so
+  a file whose licence terms depend on whose code is in it can be answered from the mapping rather
+  than by reading the Dart. The two are written together, in the statement that spends the budget,
+  and a count with no packages beside it is a path or git dependency: those have no version anywhere
+  in the path SPM read the source from.
 - Third-party extraction is bounded, unlike the repo-local kind. A scope may carry 2000 third-party
   declarations or 2,000,000 characters, whichever it reaches first; past that the rest is stood in
   for and the row says so. Without a bound, a scope holding one `BlocBuilder` reaches a widget, and
@@ -404,6 +414,7 @@ Links each isolated file back to its original source. One JSON object per line:
 | `unresolvedNames` | Names the file uses that nothing declares. Omitted when there are none. |
 | `sourceDependenciesResolved` | Present and `false` only when the source project's dependencies could not be resolved, so every third-party reference in it was rebuilt from syntax. |
 | `inlinedThirdPartyDeclarations` | How many third-party declarations were carried into the file as source. Omitted when none were. |
+| `inlinedThirdPartyPackages` | The hosted packages that source came from, package name to resolved version. Omitted when there are none, which for a row carrying a count means a path or git dependency, whose directory holds no version to read. Removed along with the count when the inlining is reverted. |
 | `thirdPartyInlineTruncated` | Present and `true` only when the inline budget ran out, so third-party UI this scope reaches was stood in for. Such a row measures a smaller tree than the same scope would in place. |
 | `thirdPartyInlineReverted` | Present and `true` only when carrying the third-party code left the file with more errors than standing it in did, so the stood-in version was kept. Such a row measures a smaller tree than the same scope would in place, so it is one to exclude rather than to compare. |
 | `unseededBindings` | Bindings the fixture block could build no value for, by name. Reading one throws before the first frame. Omitted when there are none. |
