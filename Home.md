@@ -10,6 +10,9 @@ The package installs an `spm` executable. Flutter code that SPM instruments uses
 
 Package page: [pub.dev/packages/spm](https://pub.dev/packages/spm)
 
+Archived on Zenodo: [10.5281/zenodo.23171328](https://doi.org/10.5281/zenodo.23171328) (latest
+version; 0.8.0 is [10.5281/zenodo.23171329](https://doi.org/10.5281/zenodo.23171329)).
+
 ## Commands in the workflow
 
 Static analysis produces the manifest consumed by injection and profiling:
