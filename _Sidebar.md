@@ -9,6 +9,7 @@
 - [run](Commands-run)
 - [isolate](Commands-isolate)
 - [validate](Commands-validate)
+- [screen](Commands-screen)
 
 **Reference**
 - [Extracted Features](Extracted-Features)

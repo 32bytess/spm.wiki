@@ -26,6 +26,9 @@ flowchart LR
     isolate([isolate]) --> widgets[standalone widgets]
     widgets --> map[diagnostics in map.jsonl]
     validate([validate]) --> gate[structural mutation gate]
+    snapshot([screen snapshot]) --> store[.spm/screen/]
+    store --> compare([screen compare])
+    compare --> verdicts[direction verdicts]
 ```
 
 | Command | What it does |
@@ -35,6 +38,7 @@ flowchart LR
 | [run](Commands-run) | Injects, launches Flutter in profile mode, and collects profiler events. |
 | [isolate](Commands-isolate) | Extracts rebuild scopes into smaller Dart files for targeted profiling. |
 | [validate](Commands-validate) | Rejects widget mutations that change more than widget-tree structure. |
+| [screen](Commands-screen) | Compares two versions and gives a direction verdict for each changed rebuild scope. *(Added in 0.8.0.)* |
 
 ## Choose a page
 

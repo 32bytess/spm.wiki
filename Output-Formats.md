@@ -146,6 +146,52 @@ Use `--scope-types` to narrow the output (`--scope-types=State` reproduces the p
 rows). `inject` only instruments `State` subclasses and skips rows of any other `scopeType`, so a
 full-scope JSONL can be passed to it unchanged.
 
+## Screen snapshots and reports (`screen`)
+
+*(Added in 0.8.0.)* `spm screen snapshot` writes to `.spm/screen/` at the repository root:
+
+```
+.spm/screen/
+├── index.json               # every snapshot, oldest first
+├── 3f2a9c01b7de.jsonl       # analyze rows of a clean commit, sorted by scope
+└── 3f2a9c01b7de-dirty.jsonl # same commit, taken with uncommitted changes
+```
+
+Each `.jsonl` line is an `analyze` row as described above, with `filePath` made relative to the
+repository root. A snapshot with the same id is replaced. The files are plain text, so a team can
+commit the directory and share its baselines, or ignore it and keep them local.
+
+`index.json` holds `{"snapshots": [...]}`, one object per snapshot:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | File stem: the first 12 characters of the commit, plus `-dirty` when the tree had uncommitted changes. |
+| `commit` | string | Full commit hash of HEAD. |
+| `dirty` | bool | Whether the working tree had uncommitted changes. |
+| `createdAt` | string | UTC ISO-8601 time the snapshot was taken. |
+| `spmVersion` | string | spm version that wrote it. `compare` warns when it differs from the running version. |
+| `directories` | string[] | Analysed directories, relative to the repository root. |
+
+`spm screen compare --json` prints one object:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `baseline` | object | The `index.json` entry compared against. |
+| `baselineReason` | string | Why that snapshot was chosen. |
+| `changed` | object[] | One per scope whose metrics moved (below). |
+| `added`, `removed` | string[] | Scope keys present on one side only. Not scored. |
+| `unchanged` | int | Matched scopes with no metric moved. |
+
+Each `changed` entry:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `scope` | string | `filePath#scopeType:scopeName`, the key scopes are matched on. |
+| `delta` | object | After minus before, for every metric that moved. |
+| `countRule` | string \| null | `"slower"` or `"not slower"`; `null` when no model metric moved. |
+| `forest` | object \| null | `{"score": <f(Δ) − f(−Δ)>, "verdict": "slower" \| "faster" \| "no direction"}`; `null` as for `countRule`. |
+| `warnings` | string[] | See [screen](Commands-screen#warnings). |
+
 ## Runtime profiler JSONL (`run` / instrumented app)
 
 Two event types are emitted, distinguished by the `event` field. Which one you get depends on the
